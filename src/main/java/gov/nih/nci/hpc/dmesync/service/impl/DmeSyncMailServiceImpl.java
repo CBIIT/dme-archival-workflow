@@ -36,6 +36,7 @@ import gov.nih.nci.hpc.dmesync.dto.DmeCSBMailBodyDto;
 import gov.nih.nci.hpc.dmesync.service.DmeSyncMailService;
 import gov.nih.nci.hpc.dmesync.service.DmeSyncWorkflowRunLogService;
 import gov.nih.nci.hpc.dmesync.util.ExcelUtil;
+import gov.nih.nci.hpc.dmesync.util.TarUtil;
 import gov.nih.nci.hpc.dmesync.util.WorkflowConstants;
 
 @Service("defaultMailService")
@@ -296,9 +297,8 @@ public class DmeSyncMailServiceImpl implements DmeSyncMailService {
 			List<StatusInfo> rows = dmeSyncWorkflowService.getService(access)
 					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), folder);
 			rowsByFolder.put(folder, rows);
-			// Only folders with a contents file were TAR'd; file uploads are not aggregated
-			if (rows.stream().anyMatch(p -> p.getSourceFileName().endsWith("tar" )
-					   || p.getSourceFileName().endsWith("tar.gz"))) {
+			// Only folders where workflow is TAR'd are aggregated; file uploads are not aggregated
+			if (rows.stream().anyMatch(p -> !TarUtil.isSelectiveScanFileUpload(Paths.get(p.getOriginalFilePath())))) {
 				tarFolders.add(folder);
 			}
 		}
