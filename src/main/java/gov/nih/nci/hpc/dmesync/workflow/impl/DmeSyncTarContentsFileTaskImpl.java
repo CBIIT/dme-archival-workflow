@@ -79,7 +79,7 @@ public class DmeSyncTarContentsFileTaskImpl extends AbstractDmeSyncTask implemen
 	  DocConfig.PreprocessingRule preRule = config.getPreprocessingRule();
 	
 	  // This Task is only for creating the tar contents file for the original files which are not tar files but only workflow creates the tar when selective scan is enabled.
-		if (!object.getOriginalFilePath().endsWith("tar")
+		if (!TarUtil.isSelectiveScanFileUpload(Paths.get(object.getOriginalFilePath()))
 				&& (object.getSourceFileName() != null && object.getSourceFileName().endsWith("tar"))) {
 
     	  try {
