@@ -13,3 +13,6 @@ ALTER TABLE DOC_SOURCE_RULE ADD (
 
 COMMENT ON COLUMN DOC_SOURCE_RULE.INCLUDE_PATTERN_AUTO_UPDATE IS 'Indicates whether the framework should refresh INCLUDE_PATTERN automatically during doc execution. 1 = yes, 0 = no.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.INCLUDE_PATTERN_AUTO_UPDATE_STRATEGY IS 'Named strategy used by the framework to build the INCLUDE_PATTERN value during auto-refresh.';
+
+-- Recreate the audit triggers so changes to the new columns are audited.
+@@../create_doc_config_audit_triggers.sql
