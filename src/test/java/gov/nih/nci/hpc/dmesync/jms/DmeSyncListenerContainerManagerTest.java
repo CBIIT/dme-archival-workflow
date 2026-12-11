@@ -65,7 +65,7 @@ class DmeSyncListenerContainerManagerTest {
     DocConfig.PreprocessingRule preRule = new DocConfig.PreprocessingRule(
         false, null, null, false, false, null, null,
         false, false, false, null, false, null,
-        null, null, null, false, false, null, null, 1);
+        null, null, null, false, false, null, null, null, 1);
     DocConfig.UploadConfig upload = new DocConfig.UploadConfig(
         false, false, false, false, false,
         false, false, false, false, false, false, false, null, 1);

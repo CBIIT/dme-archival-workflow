@@ -50,8 +50,8 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 		String fileName = object.getSourceFileName();
 		String archivePath = null;
 		Path fullPath = Paths.get(originalPath);
-		String piCollectionName = getPiCollectionName();
 		String metadataFilePathKey = getPathForMetadata(fullPath);
+		String piCollectionName = getPiCollectionName(metadataFilePathKey);
 		String projectCollectionName = getProjectcollectionName(fullPath, metadataFilePathKey);
 		String predictionCollectionName = getPredictionCollectionName(fullPath);
 
@@ -103,7 +103,7 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 
 			// Add path metadata entries for "PI_XXX" collection
 
-			String piCollectionName = getPiCollectionName();
+			String piCollectionName = getPiCollectionName(metadataFilePathKey);
 			String piCollectionPath = sourceConfig.destinationBaseDir + "/PI_" + piCollectionName;
 			HpcBulkMetadataEntry pathEntriesPI = buildPathEntries(piCollectionPath, "DataOwner_Lab",
 					metadataFilePathKey, metaDataEntries);
@@ -208,8 +208,18 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 		return metadataKeypath;
 	}
 
-	private String getPiCollectionName() {
-		return "Mardo_Kõivomägi";
+	private String getPiCollectionName(String metadataFilePathKey) throws DmeSyncMappingException {
+	    String piName = getAttrValueFromMetadataMap(metadataFilePathKey, "data_owner");
+	    if (StringUtils.isBlank(piName)) {
+	        throw new DmeSyncMappingException("Data Owner field is missing for " + metadataFilePathKey);
+	    }
+	    String[] parts = piName.trim().split("\\s*,\\s*", 2);
+	    if (parts.length != 2 || StringUtils.isBlank(parts[0]) || StringUtils.isBlank(parts[1])) {
+	        throw new DmeSyncMappingException("Expected 'Lastname, Firstname' but found: " + piName);
+	    }
+	    String formatted = parts[1].trim() + "_" + parts[0].trim();
+	    logger.info("piCollectionNameFormatted: {}", formatted);
+	    return formatted;
 	}
 
 }

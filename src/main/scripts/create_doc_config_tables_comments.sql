@@ -105,6 +105,7 @@ COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_FILES_VALIDATION IS 'Indi
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDERS IS 'Indicates whether grouped/batched folder mode for multiple tar processing is enabled. 1 = yes, 0 = no. If true, the workflow will create one tar per folder-group derived from the folder naming convention, instead of creating tars based on count';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDER_DELIMITER IS 'Delimiter used for multiple tar batch folder parsing. Delimiter used to split each immediate child folder name (under the dataset directory) into segments to derive the group key.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDER_DELIMITER_LEVEL IS 'Delimiter level used for multiple tar batch folder parsing. Number of leading segments (after splitting by dmesync.multiple.tars.batch.folder.delimiter) to join back together to form the group key.';
+COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_FILE_NAME_STRATEGY IS 'Naming strategy for count-based multiple TAR batches. NULL or legacy preserves existing part-based names; folder-range uses <shared-prefix>-<first-label>-<last-label>.tar.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.VERSION IS 'Configuration version number.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.CREATED_AT IS 'Timestamp when the record was created.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.UPDATED_AT IS 'Timestamp when the record was last updated.';
