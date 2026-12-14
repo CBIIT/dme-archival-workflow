@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,16 +119,30 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 			// Add path metadata entries for Prediction Collection
 
 			String predictionCollectionName = getPredictionCollectionName(fullPath);
-			String fileName = object.getSourceFilePath();
-			String[] parts = fileName.split("_");
+			String fileName = Paths.get(object.getSourceFileName()).getFileName().toString();
+			String[] parts = fileName.split("_", 3);
+			if (parts.length < 2 || StringUtils.isBlank(parts[0]) || StringUtils.isBlank(parts[1])) {
+				throw new DmeSyncMappingException("Cannot extract bait protein from source filename: " + fileName);
+			}
+			String baitProtein = parts[0];
+			
+			long predictionCount;
+			try (Stream<Path> children = Files.list(Paths.get(object.getOriginalFilePath()))) {
+				predictionCount = children
+						.filter(Files::isDirectory)
+						.filter(child -> child.getFileName().toString().startsWith(baitProtein))
+						.count();
+			}
 
 			String predictionFolderPath = projectCollectionPath + "/" + predictionCollectionName;
 			HpcBulkMetadataEntry pathEntriesPredictionFolder = new HpcBulkMetadataEntry();
 			pathEntriesPredictionFolder.getPathMetadataEntries()
 					.add(createPathEntry(COLLECTION_TYPE_ATTRIBUTE, "Prediction"));
-			pathEntriesPredictionFolder.getPathMetadataEntries().add(createPathEntry("bait_protein", parts[0]));
+			pathEntriesPredictionFolder.getPathMetadataEntries().add(createPathEntry("bait_protein", baitProtein));
 			pathEntriesPredictionFolder.getPathMetadataEntries()
 					.add(createPathEntry("bait_protein_accession", parts[1]));
+			pathEntriesPredictionFolder.getPathMetadataEntries()
+			.add(createPathEntry("prediction_count", Long.toString(predictionCount)));
 			pathEntriesPredictionFolder.setPath(predictionFolderPath.replace(" ", "_"));
 			hpcBulkMetadataEntries.getPathsMetadataEntries().add(pathEntriesPredictionFolder);
 
@@ -220,6 +235,20 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 	    String formatted = parts[1].trim() + "_" + parts[0].trim();
 	    logger.info("piCollectionNameFormatted: {}", formatted);
 	    return formatted;
+	}
+	
+	private Path getDirectoryAfterParent(Path path, String parentName) {
+		Path current = Files.isDirectory(path) ? path : path.getParent();
+
+		while (current != null && current.getParent() != null) {
+			Path parent = current.getParent();
+			Path parentNamePath = parent.getFileName();
+			if (parentNamePath != null && StringUtils.equals(parentNamePath.toString(), parentName)) {
+				return current;
+			}
+			current = parent;
+		}
+		return null;
 	}
 
 }
