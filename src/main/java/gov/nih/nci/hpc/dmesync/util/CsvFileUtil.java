@@ -89,7 +89,13 @@ public class CsvFileUtil {
 			return null;
 		Map<String, Map<String, String>> metadataMap = new HashMap<>();
 		CSVParser parser = new CSVParserBuilder().withSeparator(detectDelimiter(metadataFile)).build();
-		try (CSVReader reader = new CSVReaderBuilder(new FileReader(metadataFile)).withCSVParser(parser).build()) {
+		try (BufferedReader input = new BufferedReader(new java.io.InputStreamReader(
+ 				new java.io.FileInputStream(metadataFile), java.nio.charset.StandardCharsets.UTF_8));
+ 				CSVReader reader = new CSVReaderBuilder(input).withCSVParser(parser).build()) {
+ 			input.mark(1);
+ 			if (input.read() != '\uFEFF') {
+ 				input.reset();
+ 			}
 			String[] headers = reader.readNext();
 			if (headers == null || !containsHeader(headers, key1) || !containsHeader(headers, key2)) {
 				throw new DmeSyncMappingException(
