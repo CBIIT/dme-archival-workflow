@@ -82,6 +82,54 @@ public class CsvFileUtil {
 		}
 		return metdataSheetMap;
 	}
+	
+	public static Map<String, Map<String, String>> parseBulkMetadataEntries(
+			String metadataFile, String key1, String key2) throws DmeSyncMappingException, IOException {
+		if (StringUtils.isEmpty(metadataFile))
+			return null;
+		Map<String, Map<String, String>> metadataMap = new HashMap<>();
+		CSVParser parser = new CSVParserBuilder().withSeparator(detectDelimiter(metadataFile)).build();
+		try (CSVReader reader = new CSVReaderBuilder(new FileReader(metadataFile)).withCSVParser(parser).build()) {
+			String[] headers = reader.readNext();
+			if (headers == null || !containsHeader(headers, key1) || !containsHeader(headers, key2)) {
+				throw new DmeSyncMappingException(
+						"Key: " + key1 + " or Key: " + key2 + " header column is missing");
+			}
+			String[] row;
+			while ((row = reader.readNext()) != null) {
+				String keyValue1 = null;
+				String keyValue2 = null;
+				Map<String, String> rowMetadata = new HashMap<>();
+				for (int i = 0; i < headers.length && i < row.length; i++) {
+					String header = headers[i].trim();
+					String value = row[i] == null ? null : row[i].trim();
+					if (header.equalsIgnoreCase(key1)) {
+						keyValue1 = value;
+					} else if (header.equalsIgnoreCase(key2)) {
+						keyValue2 = value;
+					}
+					if (value != null && !value.isEmpty()) {
+						rowMetadata.put(header, value);
+					}
+				}
+				if (StringUtils.isNotBlank(keyValue1) && StringUtils.isNotBlank(keyValue2)) {
+					metadataMap.put(keyValue1 + "_" + keyValue2, rowMetadata);
+				}
+			}
+		} catch (CsvValidationException | IOException e) {
+			logger.error("Error reading metadata from csv file {}", metadataFile);
+			throw new DmeSyncMappingException("Error reading metadata from csv file", e);
+		}
+		return metadataMap;
+	}
+	private static boolean containsHeader(String[] headers, String expectedHeader) {
+		for (String header : headers) {
+			if (header.trim().equalsIgnoreCase(expectedHeader)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private static char detectDelimiter(String filename) throws IOException {
 		try (BufferedReader br = new BufferedReader(new FileReader(filename))) {

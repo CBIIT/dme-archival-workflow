@@ -225,11 +225,15 @@ public class CompassPathMetadataProcessorImpl extends AbstractPathMetadataProces
         pathEntriesMethylationSample.getPathMetadataEntries().add(createPathEntry(COLLECTION_TYPE_ATTRIBUTE, "Folder"));
         pathEntriesMethylationSample.getPathMetadataEntries().add(createPathEntry("patient_id", sampleId));
         pathEntriesMethylationSample.getPathMetadataEntries().add(createPathEntry("library_name", sampleId));
-        // load the user metadata from the externally placed excel
+        // load the user metadata from the externally placed csv file
         if(StringUtils.isNotBlank(metadataFile)){
           String sentrixId = getMethylationSentrixId(object);
           String key = sentrixId + "_" + sampleId;
-          threadLocalMap.set(loadMetadataFile(metadataFile, "Sentrix_ID", "Sample_Name"));
+          try {
+              threadLocalMap.set(loadCsvMetadataFile(metadataFile, "Sentrix_ID", "Sample_Name"));
+            } catch (IOException e) {
+              throw new DmeSyncMappingException("Error reading methylation metadata from csv file", e);
+           }
           String materialType = getAttrValueWithExactKey(key, "Material_Type") == null ? "Unspecified": getAttrValueWithExactKey(key, "Material_Type");
           pathEntriesMethylationSample.getPathMetadataEntries().add(createPathEntry("material_type", materialType));
           String sex = getAttrValueWithExactKey(key, "Sex") == null ? "Unspecified": getAttrValueWithExactKey(key, "Sex");

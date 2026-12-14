@@ -207,6 +207,11 @@ public abstract class AbstractPathMetadataProcessor implements DmeSyncPathMetada
       return CsvFileUtil.parseBulkMetadataEntries(metadataFile, key);
   }
   
+  public Map<String, Map<String, String>> loadCsvMetadataFile(String metadataFile, String key1, String key2)
+	      throws DmeSyncMappingException, IOException {
+	      return CsvFileUtil.parseBulkMetadataEntries(metadataFile, key1, key2);
+}
+  
   public Map<String, Map<String, String>> loadJsonMetadataFile(String metadataFile, String key)
 		 throws DmeSyncMappingException {
 	ObjectMapper mapper = new ObjectMapper();
