@@ -142,9 +142,9 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 							object = processGroupedFolderTarsRequests(object, files, tarWorkDir, notesWriter , config);
 							
 					}else {
-					    MultipleTarsFileNameStrategy fileNameStrategy =
+						MultipleTarsFileNameStrategy fileNameStrategy =
 								MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy);
-					    fileNameStrategy.sortFiles(files);
+						files = fileNameStrategy.selectAndSortFiles(files);
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					

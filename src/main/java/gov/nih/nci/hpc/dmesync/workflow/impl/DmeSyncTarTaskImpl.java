@@ -218,9 +218,10 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		// sorting the files based same way batch tars requests are created, so every rerun we get
 		// them in same order.  
 		if (preRule.processMultipleTars && !preRule.multipleTarsBatchFolders) {
-			MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy).sortFiles(files);
-		} else {
-			// Keep the index ordering consistent with legacy multiple-tar .
+			files = MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy)
+					.selectAndSortFiles(files);
+		} else if (files != null) {
+			// Keep the index ordering consistent with legacy multiple-tar and regular tar requests.
 			Arrays.sort(files, Comparator.comparing(File::lastModified));
 		}
 		
