@@ -83,6 +83,19 @@ public class CsvFileUtil {
 		return metdataSheetMap;
 	}
 	
+	/**
+	 * Parses a delimited metadata file and indexes each row by the values in two columns.
+	 * The returned map uses {@code key1Value_key2Value} as its key, with each row's
+	 * non-empty columns represented as attribute/value pairs.
+	 *
+	 * @param metadataFile path to the CSV or tab-delimited metadata file
+	 * @param key1 name of the column used to build the row key
+	 * @param key2 name of the  column used to build the second row key
+	 * @return metadata map indexed by the combined values of {@code key1} and {@code key2}
+	 * @throws DmeSyncMappingException if either key column is missing or the file cannot be parsed
+	 * @throws IOException if the file cannot be read or its delimiter cannot be detected
+	 */
+	
 	public static Map<String, Map<String, String>> parseBulkMetadataEntries(
 			String metadataFile, String key1, String key2) throws DmeSyncMappingException, IOException {
 		if (StringUtils.isEmpty(metadataFile))
