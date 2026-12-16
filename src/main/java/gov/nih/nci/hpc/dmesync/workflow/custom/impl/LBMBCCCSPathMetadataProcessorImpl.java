@@ -111,13 +111,13 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 
 			String piCollectionName = getPiCollectionName(metadataFilePathKey);
 			String piCollectionPath = sourceConfig.destinationBaseDir + "/PI_" + piCollectionName;
-			HpcBulkMetadataEntry pathEntriesPI = buildPathEntries(piCollectionPath, "DataOwner_Lab",
+			HpcBulkMetadataEntry pathEntriesPI = buildPathEntries(piCollectionPath.replace(" ", "_"), "DataOwner_Lab",
 					metadataFilePathKey, metaDataEntries);
 			hpcBulkMetadataEntries.getPathsMetadataEntries().add(pathEntriesPI);
 
 			// Add path metadata entries for "Project" collection
 			String projectCollectionPath = piCollectionPath + "/Project_" + projectCollectionName;
-			HpcBulkMetadataEntry pathEntriesProject = buildPathEntries(projectCollectionPath, "Project",
+			HpcBulkMetadataEntry pathEntriesProject = buildPathEntries(projectCollectionPath.replace(" ", "_"), "Project",
 					metadataFilePathKey, metaDataEntries);
 			hpcBulkMetadataEntries.getPathsMetadataEntries().add(pathEntriesProject);
 
@@ -130,10 +130,11 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 					baitProteinAccession, object.getOriginalFilePath());
 			
 			long predictionCount;
-			try (Stream<Path> children = Files.list(Paths.get(object.getOriginalFilePath()))) {
+			try (Stream<Path> children = Files.list(predictionFolderSourcePath)) {
 				predictionCount = children
 						.filter(Files::isDirectory)
-						.filter(child -> child.getFileName().toString().startsWith(baitProtein))
+						.filter(child -> child.getFileName().toString()
+ 								.startsWith(baitProtein + "_" + baitProteinAccession + "_and_"))
 						.count();
 			}
 
