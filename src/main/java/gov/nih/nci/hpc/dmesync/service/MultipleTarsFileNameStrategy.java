@@ -41,6 +41,7 @@ public enum MultipleTarsFileNameStrategy {
 			return LEGACY;
 		}
 		String normalized = strategyName.trim().toLowerCase(Locale.ROOT);
+		// check to see if strategy is in defined list of values
 		Optional<MultipleTarsFileNameStrategy> strategy = Arrays.stream(values())
 				.filter(candidate -> candidate.strategyName.equals(normalized)).findFirst();
 		if (strategy.isEmpty()) {
@@ -73,6 +74,8 @@ public enum MultipleTarsFileNameStrategy {
 		}
 		FolderName first = parseFolderName(batch.get(0).getName());
 		FolderName last = parseFolderName(batch.get(batch.size() - 1).getName());
+		
+		// Condition to check all first and last folder  start with same prefix
 		if (!first.prefix.equals(last.prefix)) {
 			String message = "Folder-range TAR batch has different prefixes: " + first.prefix + " and " + last.prefix;
 			logger.error("{} First folder: {}, last folder: {}", message, batch.get(0).getName(),
@@ -111,11 +114,14 @@ public enum MultipleTarsFileNameStrategy {
 	private static FolderName parseFolderName(String folderName) throws DmeSyncWorkflowException {
 		int delimiterIndex = folderName.lastIndexOf(FOLDER_NAME_DELIMITER);
 		int accessionIndex = folderName.lastIndexOf("_");
+		// Condition to verify the folder format
 		if (delimiterIndex <= 0 || accessionIndex <= delimiterIndex + FOLDER_NAME_DELIMITER.length()
 				|| accessionIndex + 2 >= folderName.length()) {
 			throw invalidFolderName(folderName);
 		}
 		String prefix = folderName.substring(0, delimiterIndex);
+		
+		// Condition to verify the folder format
 		String label = folderName.substring(delimiterIndex + FOLDER_NAME_DELIMITER.length(), accessionIndex);
 		if (StringUtils.isBlank(prefix) || StringUtils.isBlank(label)) {
 			throw invalidFolderName(folderName);
