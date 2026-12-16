@@ -37,6 +37,7 @@ import gov.nih.nci.hpc.dmesync.util.WorkflowConstants;
 import gov.nih.nci.hpc.dmesync.workflow.DmeSyncPathMetadataProcessor;
 import gov.nih.nci.hpc.dmesync.workflow.DmeSyncTask;
 import gov.nih.nci.hpc.dmesync.workflow.MessageService;
+import gov.nih.nci.hpc.dmesync.service.MultipleTarsFileNameStrategy;
 
 /**
  * DME Sync Process Multiple Tar Task Implementation
@@ -134,11 +135,16 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					    files = TarUtil.excludeBatchFoldersByPrefix(files, preRule.multipleTarsExcludeFoldersPrefix);
 					}
 					
-					Arrays.sort(files, Comparator.comparing(File::lastModified));
+					
 
 					if (preRule.multipleTarsBatchFolders) {
+						    Arrays.sort(files, Comparator.comparing(File::lastModified));
 							object = processGroupedFolderTarsRequests(object, files, tarWorkDir, notesWriter , config);
+							
 					}else {
+						MultipleTarsFileNameStrategy fileNameStrategy =
+								MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy);
+						files = fileNameStrategy.selectAndSortFiles(files);
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					
@@ -157,7 +163,10 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						int end = (Math.min(start + preRule.multipleTarsFilesCount, fileList.size()))-1;
 						totalFilesInTars = end+1;
 						List<File> subList = fileList.subList(start, end+1);
-						String tarFileName = tarFileNameFormat + "_part_" + (i + 1) +"_of_" + expectedTarRequests + ".tar";
+						
+						String tarFileName = fileNameStrategy.createTarFileName(tarFileNameFormat, subList,
+								i + 1, expectedTarRequests);
+						//String tarFileName = tarFileNameFormat + "_part_" + (i + 1) +"_of_" + expectedTarRequests + ".tar";
 						String tarFilePath = tarWorkDir + File.separatorChar + tarFileName;
 						tarFilePath = Paths.get(tarFilePath).normalize().toString();
 						int tarContentsCount = end-start + 1;
