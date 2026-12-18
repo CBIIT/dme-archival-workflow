@@ -82,7 +82,109 @@ public class CsvFileUtil {
 		}
 		return metdataSheetMap;
 	}
+	
+	/**
+	 * Parses a delimited metadata file and creates a metadata map with composite key
+	 * The input file delimiter is auto detected (`,` or `\\t`\). The first row is
+	 * treated as headers and must contain both key columns. For each data row, all
+	 * non empty values are stored as attribute/value pairs
+	 *
+	 * @param metadataFile path to the metadata file (CSV or tab-delimited)
+	 * @param key1 name of the column used as first key for the rows in the metadata map. 
+	 * @param key2 name of the column used as second key for the rows in the metadata map. 
+	 * @return a map keyed by `key1Value_key2Value`, where each value is in the form of a map of attribute/value pairs.
+	 *         returns `null` when `metadataFile` is empty
+	 * @throws DmeSyncMappingException if required headers are missing or parsing fails
+	 * @throws IOException if the file cannot be read or delimiter detection fails
+	 */
+	
+	public static Map<String, Map<String, String>> parseBulkMetadataEntries(String metadataFile, String key1,
+			String key2) throws DmeSyncMappingException, IOException {
+		
+		// Return early when no input file is provided.
+		if (StringUtils.isEmpty(metadataFile))
+			return null;
+		
+		// Output Metadata map
+		Map<String, Map<String, String>> metadataMap = new HashMap<>();
+		
+		// Build CSV parser with detected delimiter.
+		CSVParser parser = new CSVParserBuilder().withSeparator(detectDelimiter(metadataFile)).build();
+		try (BufferedReader input = new BufferedReader(new java.io.InputStreamReader(
+				new java.io.FileInputStream(metadataFile), java.nio.charset.StandardCharsets.UTF_8));
+				CSVReader reader = new CSVReaderBuilder(input).withCSVParser(parser).build()) {
+			input.mark(1);
+			
+			// Skip UTF\-8 BOM when present.
+			if (input.read() != '\uFEFF') {
+				input.reset();
+			}
+			String[] headers = reader.readNext();
+			
+			// Read header row and validate required key columns.
+			if (headers == null || !containsHeader(headers, key1) || !containsHeader(headers, key2)) {
+				throw new DmeSyncMappingException("Key: " + key1 + " or Key: " + key2 + " header column is missing");
+			}
+			String[] row;
+			
+			 // Iterate over all data rows.
+			while ((row = reader.readNext()) != null) {
+				String keyValue1 = null;
+				String keyValue2 = null;
+				Map<String, String> rowMetadata = new HashMap<>();
+				for (int i = 0; i < headers.length && i < row.length; i++) {
+					String header = headers[i].trim();
+					String value = row[i] == null ? null : row[i].trim();
+					
+					// Capture values for composite key columns.
+					if (header.equalsIgnoreCase(key1)) {
+						keyValue1 = value;
+					} else if (header.equalsIgnoreCase(key2)) {
+						keyValue2 = value;
+					}
+					
+					// Keep only non empty values in row metadata.
+					if (value != null && !value.isEmpty()) {
+						rowMetadata.put(header, value);
+					}
+				}
+				
+				// Add row only when both key parts are present.
+				if (StringUtils.isNotBlank(keyValue1) && StringUtils.isNotBlank(keyValue2)) {
+					metadataMap.put(keyValue1 + "_" + keyValue2, rowMetadata);
+				}
+			}
+		} catch (CsvValidationException | IOException e) {
+			logger.error("Error reading metadata from csv file {}", metadataFile);
+			throw new DmeSyncMappingException("Error reading metadata from csv file", e);
+		}
+		return metadataMap;
+	}
+	
+	/**
+	 * Checks whether a header list contains the expected header case-insensitive.
+	 *
+	 * @param headers header array from the metadata file
+	 * @param expectedHeader header name to find
+	 * @return `true` when the expected header exists; otherwise `false`
+	 */
+	private static boolean containsHeader(String[] headers, String expectedHeader) {
+		for (String header : headers) {
+			if (header.trim().equalsIgnoreCase(expectedHeader)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
+	/**
+	 * Detects the delimiter used by the metadata file by inspecting the first line.
+	 * Supports comma and tab delimiters.
+	 *
+	 * @param filename metadata file path
+	 * @return detected delimiter character
+	 * @throws IOException when delimiter cannot be detected or file cannot be read
+	 */
 	private static char detectDelimiter(String filename) throws IOException {
 		try (BufferedReader br = new BufferedReader(new FileReader(filename))) {
 			String line = br.readLine();
