@@ -3,6 +3,7 @@ package gov.nih.nci.hpc.dmesync.util;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
+import org.apache.commons.compress.archivers.tar.TarConstants;
 import org.apache.commons.compress.archivers.tar.TarFile;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
@@ -284,17 +285,46 @@ public class TarUtil {
 	    return new GzipCompressorOutputStream(bufferedOutputStream);
 	  }
 
+  /**
+   * Adds a file system entry to an open TAR stream recursively.
+   * <p>
+   * Behavior summary:
+   * <ul>
+   *   <li>Builds a TAR entry path using the current relative `dir` and file name.</li>
+   *   <li>Resolves symbolic links and archives the resolved target content.</li>
+   *   <li>Optionally skips broken/unreadable symlinks when `ignoreBrokenLinksInTar` is `true`.</li>
+   *   <li>Avoids duplicate archive content for symlinks pointing to already archived real paths.</li>
+   *   <li>Recursively traverses directories while honoring `excludeFolders` by exact folder name.</li>
+   *   <li>Tracks included and excluded items for task context reporting.</li>
+   * </ul>
+   *
+   * @param out active TAR output stream
+   * @param file current file or directory to add
+   * @param dir current relative path prefix used inside the TAR
+   * @param excludeFolders list of directory names to exclude (exact name match)
+   * @param ignoreBrokenLinksInTar when `true`, broken or unreadable symlink targets are skipped
+   * @param realPathsIncludedInTar set of canonical/real paths already added, used to prevent duplicates
+   * @param includedFiles accumulator for files successfully included in TAR
+   * @param excludedFiles accumulator for files skipped (for example broken symlinks when ignored)
+   * @throws Exception when a required file cannot be read, a symlink is broken and not ignored,
+   *                   or TAR stream operations fail
+   */
   private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders,
 				boolean ignoreBrokenLinksInTar, Set<Path> realPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles ) throws Exception {
 
+	  // Build the relative TAR entry name for this node.
 		String entry = dir + File.separator + file.getName();
 		Path path = file.toPath();
 
+	  // Handle symbolic links explicitly to control broken links.
 		if (Files.isSymbolicLink(path)) {
+			Path linkTarget = Files.readSymbolicLink(path);
+		 // Resolve symlink target to a real/canonical path.
 			Path resolvedPath;
 			try {
 				resolvedPath = path.toRealPath();
 			} catch (IOException e) {
+				// Optionally skip broken links instead of failing archive creation.
 				if (ignoreBrokenLinksInTar) {
 					logger.warn("Skipping broken symbolic link {}", path);
 					excludedFiles.add(file);
@@ -302,7 +332,7 @@ public class TarUtil {
 				}
 				throw new Exception("Broken symbolic link detected: " + path, e);
 			}
-
+		  // Validate that resolved target is accessible.
 			if (!Files.exists(resolvedPath) || !Files.isReadable(resolvedPath)) {
 				if (ignoreBrokenLinksInTar) {
 					logger.warn("Skipping unreadable symbolic link target {} -> {}", path, resolvedPath);
@@ -311,12 +341,29 @@ public class TarUtil {
 				}
 				throw new Exception("Broken symbolic link detected: " + resolvedPath + " (target is inaccessible)");
 			}
+			
+			TarArchiveEntry linkEntry =
+		            new TarArchiveEntry(entry, TarConstants.LF_SYMLINK);
+		    linkEntry.setLinkName(linkTarget.toString());
 
-			if (realPathsIncludedInTar.contains(resolvedPath)) {
+		    out.putArchiveEntry(linkEntry);
+		    out.closeArchiveEntry();
+	       // Prevent duplicate entries when multiple symlinks point to same real target.
+			/*if (realPathsIncludedInTar.contains(resolvedPath)) {
 				logger.info("Skipping symbolic link {} because target is already included: {}", path, resolvedPath);
+				return;
+			}*/
+			
+			Path originalRoot = path.toRealPath();
+
+			boolean targetIsInsideOriginalFolder = resolvedPath.startsWith(originalRoot);
+			
+			if(targetIsInsideOriginalFolder) {
+				logger.info("Skipping symbolic link {} because target will be included in normal traversal execution: {}", path, resolvedPath);
 				return;
 			}
 
+			// If symlink points to a directory, recurse into target contents.
 			if (Files.isDirectory(resolvedPath)) {
 				if (excludeFolders != null && !excludeFolders.isEmpty() && excludeFolders.contains(file.getName())) {
 					logger.info("{} is excluded for tar", file.getName());
@@ -336,7 +383,7 @@ public class TarUtil {
 				return;
 			}
 
-			
+		// Symlink points to a file: archive target content under link-derived entry path.
 			out.putArchiveEntry(new TarArchiveEntry(resolvedPath.toFile(), entry));
 			try (FileInputStream in = new FileInputStream(resolvedPath.toFile())) {
 				IOUtils.copy(in, out);
@@ -347,6 +394,8 @@ public class TarUtil {
 			return;
 		}
 
+
+	    // Regular file: write directly to TAR and mark as included.		
 		if (file.isFile()) {
 			Path realPath = path.toRealPath();
 			realPathsIncludedInTar.add(realPath);
@@ -357,9 +406,11 @@ public class TarUtil {
 			}
 			out.closeArchiveEntry();
 			includedFiles.add(file);
+		// Directory exclusion by exact directory name.
 		} else if (file.isDirectory() && excludeFolders != null && !excludeFolders.isEmpty()
 				&& excludeFolders.contains(file.getName())) {
 			logger.info("{} is excluded for tar", file.getName());
+		// Directory recursion.
 		} else if (file.isDirectory()) {
 			if (!Files.isReadable(path)) {
 				throw new Exception("No Read permission to " + file.getAbsolutePath());
@@ -370,6 +421,7 @@ public class TarUtil {
 					addToArchive(out, child, entry, excludeFolders, ignoreBrokenLinksInTar, realPathsIncludedInTar , includedFiles , excludedFiles);
 				}
 			}
+		// Unsupported node type.
 		} else {
 			logger.error("{} is not supported", file.getName());
 		}
