@@ -5,13 +5,18 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 
 import gov.nih.nci.hpc.dmesync.domain.DocConfig;
 import gov.nih.nci.hpc.dmesync.domain.StatusInfo;
@@ -36,6 +41,13 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 
 	@Autowired
 	private DmeMetadataBuilder dmeMetadataBuilder;
+
+	private final Cache<PredictionKey, PredictionDetails> predictionDetailsCache = CacheBuilder.newBuilder()
+			.maximumSize(10000).expireAfterAccess(24, TimeUnit.HOURS).build();
+
+	private record PredictionKey(String doc, String runId, Path path) {}
+
+	record PredictionDetails(String accession, long count) {}
 
 	@Override
 	public String getArchivePath(StatusInfo object, DocConfig config)
@@ -125,18 +137,10 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 
 			String predictionCollectionName = getPredictionCollectionName(fullPath);
 			String baitProtein = getBaitProtein(predictionFolderSourcePath);
-			String baitProteinAccession = getBaitProteinAccession(predictionFolderSourcePath, baitProtein);
+			PredictionDetails predictionDetails = getPredictionDetails(object, predictionFolderSourcePath, baitProtein);
+			String baitProteinAccession = predictionDetails.accession();
 			logger.info("Extracted bait protein {} with accession {} from {}", baitProtein,
 					baitProteinAccession, object.getOriginalFilePath());
-			
-			long predictionCount;
-			try (Stream<Path> children = Files.list(predictionFolderSourcePath)) {
-				predictionCount = children
-						.filter(Files::isDirectory)
-						.filter(child -> child.getFileName().toString()
- 								.startsWith(baitProtein + "_" + baitProteinAccession + "_and_"))
-						.count();
-			}
 
 			String predictionFolderPath = projectCollectionPath + "/" + predictionCollectionName;
 			HpcBulkMetadataEntry pathEntriesPredictionFolder = new HpcBulkMetadataEntry();
@@ -146,7 +150,7 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 			pathEntriesPredictionFolder.getPathMetadataEntries()
 					.add(createPathEntry("bait_protein_accession", baitProteinAccession));
 			pathEntriesPredictionFolder.getPathMetadataEntries()
-			.add(createPathEntry("prediction_count", Long.toString(predictionCount)));
+			.add(createPathEntry("prediction_count", Long.toString(predictionDetails.count())));
 			pathEntriesPredictionFolder.setPath(predictionFolderPath.replace(" ", "_"));
 			hpcBulkMetadataEntries.getPathsMetadataEntries().add(pathEntriesPredictionFolder);
 
@@ -280,26 +284,44 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 		return name.substring(markerIndex + marker.length());
 	}
 	
-	private String getBaitProteinAccession(Path originalPath, String baitProtein)
+	PredictionDetails getPredictionDetails(StatusInfo object, Path originalPath, String baitProtein)
 			throws DmeSyncMappingException, IOException {
-		List<String> accessions;
+		if (StringUtils.isBlank(object.getDoc()) || StringUtils.isBlank(object.getRunId())) {
+			return scanPredictionDetails(originalPath, baitProtein);
+		}
+		PredictionKey key = new PredictionKey(object.getDoc(), object.getRunId(), originalPath.toAbsolutePath().normalize());
+		try {
+			return predictionDetailsCache.get(key, () -> scanPredictionDetails(originalPath, baitProtein));
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof DmeSyncMappingException) {
+				throw (DmeSyncMappingException) e.getCause();
+			}
+			if (e.getCause() instanceof IOException) {
+				throw (IOException) e.getCause();
+			}
+			throw new IllegalStateException(e.getCause());
+		}
+	}
+
+	private PredictionDetails scanPredictionDetails(Path originalPath, String baitProtein)
+			throws DmeSyncMappingException, IOException {
+		Map<String, Long> counts = new TreeMap<>();
 		try (Stream<Path> children = Files.list(originalPath)) {
-			accessions = children.filter(Files::isDirectory)
+			children.filter(Files::isDirectory)
 					.map(path -> path.getFileName().toString())
 					.filter(name -> name.startsWith(baitProtein + "_"))
 					.map(name -> StringUtils.substringBetween(name, baitProtein + "_", "_and_"))
 					.filter(StringUtils::isNotBlank)
-					.distinct()
-					.sorted()
-					.collect(Collectors.toList());
+					.forEach(accession -> counts.merge(accession, 1L, Long::sum));
 		}
-		if (accessions.size() != 1) {
+		if (counts.size() != 1) {
 			String message = "Expected one accession for bait protein " + baitProtein + " under " + originalPath
-					+ " but found " + accessions;
+					+ " but found " + counts.keySet();
 			logger.error(message);
 			throw new DmeSyncMappingException(message);
 		}
-		return accessions.get(0);
+		Map.Entry<String, Long> entry = counts.entrySet().iterator().next();
+		return new PredictionDetails(entry.getKey(), entry.getValue());
 	}
 	
 
