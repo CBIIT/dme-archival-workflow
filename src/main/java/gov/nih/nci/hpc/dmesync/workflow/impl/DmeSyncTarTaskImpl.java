@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import gov.nih.nci.hpc.dmesync.util.ExcelUtil;
+import gov.nih.nci.hpc.dmesync.util.TarTaskContext;
 import gov.nih.nci.hpc.dmesync.DmeSyncPathMetadataProcessorFactory;
 import gov.nih.nci.hpc.dmesync.domain.DocConfig;
 import gov.nih.nci.hpc.dmesync.domain.StatusInfo;
@@ -146,14 +147,18 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 				}
 				if (pre.compressTar) {
 					if (!upload.dryRun) {
-						TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, directory);
+						TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				} else {
 					if (!upload.dryRun) {
-						TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, directory);
+						TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				}
 
+				setEmptyDirectoryComments(object, sourceDirPath);
+				
 				// Update the record for upload
 				File createdTarFile = new File(tarFile);
 				long createdTarFileSize = createdTarFile.length();
@@ -284,13 +289,17 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			tarFile = tarFile + ".gz";
 			tarFileName = tarFileName + ".gz";
 			if (!upload.dryRun) {
-				TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, filesArray);
+				TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		} else {
 			if (!upload.dryRun) {
-				TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, filesArray);
+				TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		}
+		
+		setEmptyDirectoryComments(object, sourceDirPath);
 		
 		File createdTarFile = new File(tarFile);
 		int tarContentsCount=TarUtil.countFilesinTar(createdTarFile.getAbsolutePath());
@@ -381,6 +390,25 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		// success
 		throw new DmeSyncStorageException(msg);
 	}
+	
+	private void setEmptyDirectoryComments(StatusInfo object, Path sourceDirPath) {
+		List<File> emptyDirectories = TarTaskContext.getEmptyDirectories();
+		if (emptyDirectories == null || emptyDirectories.isEmpty()) {
+			object.setComments(null);
+			return;
+		}
+		object.setComments(emptyDirectories.stream()
+				.map(directory -> {
+					try {
+						return sourceDirPath.relativize(directory.toPath()).toString();
+					} catch (IllegalArgumentException e) {
+						return directory.getAbsolutePath();
+					}
+				})
+				.map(path -> path.replace(File.separatorChar, '/'))
+				.collect(Collectors.joining(", ")));
+	}
+
 
 
 }

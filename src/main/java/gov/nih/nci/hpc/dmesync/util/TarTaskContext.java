@@ -17,6 +17,7 @@ import java.util.List;
 public final class TarTaskContext {
     private static final ThreadLocal<List<File>> includedFiles = new ThreadLocal<>();
     private static final ThreadLocal<List<File>> excludedFiles = new ThreadLocal<>();
+    private static final ThreadLocal<List<File>> emptyDirectories = new ThreadLocal<>();
     private TarTaskContext() {
     }
     /** Store the list of files that were included in the tar archive. */
@@ -41,9 +42,19 @@ public final class TarTaskContext {
     public static List<File> getExcludedFiles() {
         return excludedFiles.get();
     }
+    
+    /** Store empty source directories for the status report, whether or not they are archived. */
+    public static void setEmptyDirectories(List<File> directories) {
+        emptyDirectories.set(directories);
+    }
+    /** Returns the empty source directories found during TAR creation, or {@code null} if unavailable. */
+    public static List<File> getEmptyDirectories() {
+        return emptyDirectories.get();
+    }
     /** Remove all thread-local values to prevent memory leaks. */
     public static void clear() {
         includedFiles.remove();
         excludedFiles.remove();
+        emptyDirectories.remove();
     }
 }
