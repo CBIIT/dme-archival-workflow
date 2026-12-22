@@ -403,6 +403,8 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 	private PredictionDetails scanPredictionDetails(Path originalPath, String baitProtein)
 			throws DmeSyncMappingException, IOException {
 		
+		logger.info(" Started constructing the prediction metadata for path {}", originalPath );
+		
 		// Use a TreeMap to maintain sorted order of accessions
 		Map<String, Long> counts = new TreeMap<>();
 		// List the children of the original path and filter for directories matching the bait protein pattern

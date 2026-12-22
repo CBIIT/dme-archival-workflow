@@ -146,12 +146,13 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						// Retrieve the fileNameStrategy from the DOC_PREPROCESSING_RULE table
 						MultipleTarsFileNameStrategy fileNameStrategy =
 								MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy);
-						// Select and sort the files based on the filename stategy.
-						files = fileNameStrategy.selectAndSortFiles(files);
 						
 						// Some strategies select only folders and skip the files.  identify the skipped files and list them in the comment column.
 						File[] unarchivedFiles = fileNameStrategy.selectUnarchivedFiles(files);
 						object.setComments(buildUnarchivedFilesComment(unarchivedFiles));
+						
+						// Select and sort the files based on the filename stategy.
+						files = fileNameStrategy.selectAndSortFiles(files);
 						
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
@@ -378,7 +379,6 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						
 						// update the current status info row as completed so this workflow is completed and next task won't be processed.
 						object.setStatus(WorkflowConstants.COMPLETED);
-						object.setRunId(WorkflowConstants.toIgnoredRunId(object.getRunId()));
 						object.setEndWorkflow(true);
 						object.setSourceFilePath(object.getOriginalFilePath());
 						object = dmeSyncWorkflowService.getService(access).saveStatusInfo(object);
@@ -612,9 +612,9 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 			return null;
 		}
 		String fileList = Arrays.stream(files)
-				.map(File::getAbsolutePath)
+				.map(File::getName)
 				.sorted()
-				.collect(Collectors.joining("\n"));
+				.collect(Collectors.joining(","));
 		return "The following files in this prediction folder were not archived because "
 				+ "files in the folder are excluded:\n" + fileList;
 	}
