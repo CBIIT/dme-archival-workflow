@@ -138,13 +138,21 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					
 
 					if (preRule.multipleTarsBatchFolders) {
+						    // sort the files based on the last modified date
 						    Arrays.sort(files, Comparator.comparing(File::lastModified));
 							object = processGroupedFolderTarsRequests(object, files, tarWorkDir, notesWriter , config);
 							
 					}else {
+						// Retrieve the fileNameStrategy from the DOC_PREPROCESSING_RULE table
 						MultipleTarsFileNameStrategy fileNameStrategy =
 								MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy);
+						// Select and sort the files based on the filename stategy.
 						files = fileNameStrategy.selectAndSortFiles(files);
+						
+						// Some strategies select only folders and skip the files.  identify the skipped files and list them in the comment column.
+						File[] unarchivedFiles = fileNameStrategy.selectUnarchivedFiles(files);
+						object.setComments(buildUnarchivedFilesComment(unarchivedFiles));
+						
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					
@@ -164,9 +172,10 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						totalFilesInTars = end+1;
 						List<File> subList = fileList.subList(start, end+1);
 						
+						// Generate the tar FileName based on the strategy
 						String tarFileName = fileNameStrategy.createTarFileName(tarFileNameFormat, subList,
 								i + 1, expectedTarRequests);
-						//String tarFileName = tarFileNameFormat + "_part_" + (i + 1) +"_of_" + expectedTarRequests + ".tar";
+
 						String tarFilePath = tarWorkDir + File.separatorChar + tarFileName;
 						tarFilePath = Paths.get(tarFilePath).normalize().toString();
 						int tarContentsCount = end-start + 1;
@@ -596,7 +605,20 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 
 		return object;
 	}
-
+    
+	
+	private String buildUnarchivedFilesComment(File[] files) {
+		if (files.length == 0) {
+			return null;
+		}
+		String fileList = Arrays.stream(files)
+				.map(File::getAbsolutePath)
+				.sorted()
+				.collect(Collectors.joining("\n"));
+		return "The following files in this prediction folder were not archived because "
+				+ "files in the folder are excluded:\n" + fileList;
+	}
+	
 
 	
 

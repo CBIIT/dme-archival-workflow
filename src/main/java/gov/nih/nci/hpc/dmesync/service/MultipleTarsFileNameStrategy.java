@@ -13,14 +13,29 @@ import gov.nih.nci.hpc.dmesync.exception.DmeSyncWorkflowException;
 
 /**
  * File naming strategies for count-based multiple TAR processing. Strategy
- * names are stored in DOC_PREPROCESSING_RULE and must not change.
+ * names are stored in DOC_PREPROCESSING_RULE table and must not change.
  */
 public enum MultipleTarsFileNameStrategy {
-	
-	LEGACY("legacy"), FOLDER_RANGE("folder-range");
+
+	/**
+	 * Names each TAR as {@code <legacyNameFormat>_part_<n>_of_<total>.tar}. Used by
+	 * default when no strategy is configured.
+	 */
+	LEGACY("legacy"),
+
+	/**
+	 * Names each TAR as {@code <prefix>-<firstLabel>-<lastLabel>.tar}, derived from
+	 * the first and last folders in the batch. Folder names must follow the format
+	 * {@code <prefix>_and_<label>_<accession>}.
+	 */
+	FOLDER_RANGE("folder-range");
 
 	private static final Logger logger = LoggerFactory.getLogger(MultipleTarsFileNameStrategy.class);
+
+	// Delimiter separating the shared prefix from the label in a folder name.
 	private static final String FOLDER_NAME_DELIMITER = "_and_";
+
+	// Identifier of this strategy as stored in the DOC_PREPROCESSING_RULE table
 	private final String strategyName;
 
 	MultipleTarsFileNameStrategy(String strategyName) {
@@ -41,7 +56,9 @@ public enum MultipleTarsFileNameStrategy {
 			return LEGACY;
 		}
 		String normalized = strategyName.trim().toLowerCase(Locale.ROOT);
+
 		// check to see if strategy is in defined list of values
+
 		Optional<MultipleTarsFileNameStrategy> strategy = Arrays.stream(values())
 				.filter(candidate -> candidate.strategyName.equals(normalized)).findFirst();
 		if (strategy.isEmpty()) {
@@ -72,10 +89,13 @@ public enum MultipleTarsFileNameStrategy {
 			logger.error(message);
 			throw new DmeSyncWorkflowException(message);
 		}
+		// Retrieve the first folder name in the batch
 		FolderName first = parseFolderName(batch.get(0).getName());
+
+		// Retrieve the last folder name in the batch
 		FolderName last = parseFolderName(batch.get(batch.size() - 1).getName());
-		
-		// Condition to check all first and last folder  start with same prefix
+
+		// Condition to check all first and last folder start with same prefix
 		if (!first.prefix.equals(last.prefix)) {
 			String message = "Folder-range TAR batch has different prefixes: " + first.prefix + " and " + last.prefix;
 			logger.error("{} First folder: {}, last folder: {}", message, batch.get(0).getName(),
@@ -105,6 +125,22 @@ public enum MultipleTarsFileNameStrategy {
 	}
 
 	/**
+	 * Selects regular files that folder-range processing will not archive.
+	 *
+	 * @param files entries found directly under the source folder for folder-range
+	 *              processing
+	 * @return regular files excluded from folder-range TAR batches, ordered by name
+	 */
+	public File[] selectUnarchivedFiles(File[] files) {
+		if (this != FOLDER_RANGE) {
+			return new File[0];
+		}
+		File[] unarchivedFiles = Arrays.stream(files).filter(File::isFile).toArray(File[]::new);
+		Arrays.sort(unarchivedFiles, Comparator.comparing(File::getName));
+		return unarchivedFiles;
+	}
+
+	/**
 	 * Parses a folder name into its shared prefix and terminal label.
 	 *
 	 * @param folderName folder name following the folder-range naming convention
@@ -114,14 +150,14 @@ public enum MultipleTarsFileNameStrategy {
 	private static FolderName parseFolderName(String folderName) throws DmeSyncWorkflowException {
 		int delimiterIndex = folderName.lastIndexOf(FOLDER_NAME_DELIMITER);
 		int accessionIndex = folderName.lastIndexOf("_");
-		// Condition to verify the folder format
+		// Condition to verify the first folder format
 		if (delimiterIndex <= 0 || accessionIndex <= delimiterIndex + FOLDER_NAME_DELIMITER.length()
 				|| accessionIndex + 2 >= folderName.length()) {
 			throw invalidFolderName(folderName);
 		}
 		String prefix = folderName.substring(0, delimiterIndex);
-		
-		// Condition to verify the folder format
+
+		// Condition to verify the last folder format
 		String label = folderName.substring(delimiterIndex + FOLDER_NAME_DELIMITER.length(), accessionIndex);
 		if (StringUtils.isBlank(prefix) || StringUtils.isBlank(label)) {
 			throw invalidFolderName(folderName);
@@ -141,8 +177,17 @@ public enum MultipleTarsFileNameStrategy {
 		return new DmeSyncWorkflowException(message);
 	}
 
+	/**
+	 * Holds the parsed parts of a folder name that follows the folder-range naming
+	 * convention {@code <prefix>_and_<label>_<accession>}.
+	 */
 	private static final class FolderName {
+
+		// Text before the last {@code _and_} delimiter, shared by all folders in a
+		// batch.
 		private final String prefix;
+
+		// Text between the {@code _and_} delimiter and the last underscore
 		private final String label;
 
 		private FolderName(String prefix, String label) {
