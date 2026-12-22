@@ -104,6 +104,7 @@ public class ExcelUtil {
       header.createCell(colCount++).setCellValue("UploadEndTimestamp");
       header.createCell(colCount++).setCellValue("DataTransferRate(Bytes/Sec)");
       header.createCell(colCount++).setCellValue("Error");
+      header.createCell(colCount++).setCellValue("Comments");
       header.createCell(colCount++).setCellValue("RetryCount");
       header.createCell(colCount++).setCellValue("Reattempts");
       header.createCell(colCount++).setCellValue("SourceFileName");
@@ -167,6 +168,7 @@ public class ExcelUtil {
           row.createCell(colCount++).setCellValue("");
         }
         row.createCell(colCount++).setCellValue(data.getError());
+        row.createCell(colCount++).setCellValue(data.getComments());
         row.createCell(colCount++).setCellValue(data.getRetryCount());
         row.createCell(colCount++).setCellValue(data.getReattempts() != null ? data.getReattempts() : 0);
         row.createCell(colCount++).setCellValue(data.getSourceFileName());
