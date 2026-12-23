@@ -57,7 +57,7 @@ public class TarUtil {
 	  List<File> emptyDirectories = new ArrayList<>();
 	  try (TarArchiveOutputStream out = getTarArchiveOutputStream(name); ) {
       for (File file : files) {
-        addToArchive(out, file, ".", excludeFolders, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
+        addToArchive(out, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories );
       }
       // Populate TarTaskContext inside the try block so that on success the list is
@@ -86,7 +86,7 @@ public class TarUtil {
 	  List<File> emptyDirectories = new ArrayList<>();
 	  try (TarArchiveOutputStream out = getTarGzArchiveOutputStream(name); ) {
       for (File file : files) {
-        addToArchive(out, file, ".", excludeFolders, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
+        addToArchive(out, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories);
       }
       // Populate TarTaskContext inside the try block so that on success the list is
@@ -323,7 +323,8 @@ public class TarUtil {
    * @throws Exception when a required file cannot be read, a symlink is broken and not ignored,
    *                   or TAR stream operations fail
    */
-  private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders,
+  private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders, List<String> excludeFileMatchers,
+		  
 				boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories, Set<Path> realPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles, List<File> emptyDirectories ) throws Exception {
 
 	  // Build the relative TAR entry name for this node.
@@ -401,7 +402,7 @@ public class TarUtil {
 					}
 				} else {
 					for (File child : children) {
-						addToArchive(out, child, entry, excludeFolders, ignoreBrokenLinksInTar, includeEmptyDirectories,
+						addToArchive(out, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 								realPathsIncludedInTar, includedFiles, excludedFiles, emptyDirectories);
 					}
 				}

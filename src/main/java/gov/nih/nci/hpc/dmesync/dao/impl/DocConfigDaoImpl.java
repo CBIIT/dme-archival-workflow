@@ -96,6 +96,7 @@ public class DocConfigDaoImpl implements DocConfigDao {
             	"1".equals(rs.getString("EXTRACT_METADATA")),
             	rs.getString("EXTRACT_METADATA_EXT"),
             	rs.getString("TAR_EXCLUDE_FOLDER"),
+            	rs.getString("TAR_EXCLUDE_FILES"),
                 "1".equals(rs.getString("TAR_CONTENTS_FILE")),
                 "1".equals(rs.getString("TAR_EXCLUDED_CONTENTS_FILE")),
                 rs.getString("TAR_FILE_EXIST"),
