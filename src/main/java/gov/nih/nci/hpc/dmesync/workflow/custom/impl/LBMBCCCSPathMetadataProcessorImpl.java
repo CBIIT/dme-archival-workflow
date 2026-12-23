@@ -255,9 +255,11 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 	
 	// Extracts the project collection name from the metadata map using the provided metadata file path key.
 
-	private String getProjectcollectionName(Path fullPath, String metadataFilePathKey) {
-		String projectCollectionName = null;
-		projectCollectionName = getAttrValueFromMetadataMap(metadataFilePathKey, "project_id");
+	private String getProjectcollectionName(Path fullPath, String metadataFilePathKey) throws DmeSyncMappingException {
+		String projectCollectionName = getAttrValueWithExactKeyFromMetadataMap(metadataFilePathKey, "project_id");
+		if (StringUtils.isBlank(projectCollectionName)) {
+ 			throw new DmeSyncMappingException("Project ID field is missing for " + metadataFilePathKey);
+ 		}
 		logger.info("projectCollectionName: {}", projectCollectionName);
 		return projectCollectionName;
 
@@ -322,7 +324,7 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 	 * @throws DmeSyncMappingException if the "data_owner" field is missing or not in the expected format
 	 */
 	private String getPiCollectionName(String metadataFilePathKey) throws DmeSyncMappingException {
-	    String piName = getAttrValueFromMetadataMap(metadataFilePathKey, "data_owner");
+	    String piName = getAttrValueWithExactKeyFromMetadataMap(metadataFilePathKey, "data_owner");
 	    if (StringUtils.isBlank(piName)) {
 	        throw new DmeSyncMappingException("Data Owner field is missing for " + metadataFilePathKey);
 	    }
@@ -389,6 +391,8 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
 			throw new IllegalStateException(e.getCause());
 		}
 	}
+	
+	
 
 	/**
 	 * Scans the original path for prediction details, counting the occurrences of directories
