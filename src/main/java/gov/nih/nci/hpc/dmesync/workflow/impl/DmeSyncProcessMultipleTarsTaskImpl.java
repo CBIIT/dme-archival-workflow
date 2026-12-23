@@ -116,7 +116,7 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
  				tarMappingFile = new File(tarMappingDir,
  							(tarFileNameFormat + "_TarContentsFile.txt"));
 				
-				BufferedWriter notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
+				BufferedWriter notesWriter ;
                 int totalFilesInTars = 0;
 
 				logger.info("[{}] Started multiple tar files processing in {}", super.getTaskName(),
@@ -140,6 +140,7 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					if (preRule.multipleTarsBatchFolders) {
 						    // sort the files based on the last modified date
 						    Arrays.sort(files, Comparator.comparing(File::lastModified));
+						    notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
 							object = processGroupedFolderTarsRequests(object, files, tarWorkDir, notesWriter , config);
 							
 					}else {
@@ -157,6 +158,7 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
 					// Validate the folder names for folder-range folders before creating the batches.
 					fileNameStrategy.validateFolderNames(fileList);
+					notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					
 				   // setting the expected tars count in DB , In the case of rerun the statusInfo row will already have the getTarContentsCount value.
