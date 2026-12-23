@@ -188,7 +188,7 @@ public class LBMBCCCSPathMetadataProcessorImpl extends AbstractPathMetadataProce
             	 String outputFolderPath = predictionFolderPath + "/Prediction_Outputs/";
      			HpcBulkMetadataEntry pathEntriesOutputFolder = new HpcBulkMetadataEntry();
      			pathEntriesOutputFolder.getPathMetadataEntries()
-     					.add(createPathEntry(COLLECTION_TYPE_ATTRIBUTE, "Folder"));
+     					.add(createPathEntry(COLLECTION_TYPE_ATTRIBUTE, "OUTPUT"));
      			pathEntriesOutputFolder.setPath(outputFolderPath.replace(" ", "_"));
      			hpcBulkMetadataEntries.getPathsMetadataEntries().add(pathEntriesOutputFolder);
 
