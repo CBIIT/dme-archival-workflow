@@ -155,6 +155,8 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						files = fileNameStrategy.selectAndSortFiles(files);
 						
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
+					// Validate the folder names for folder-range folders before creating the batches.
+					fileNameStrategy.validateFolderNames(fileList);
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					
 				   // setting the expected tars count in DB , In the case of rerun the statusInfo row will already have the getTarContentsCount value.

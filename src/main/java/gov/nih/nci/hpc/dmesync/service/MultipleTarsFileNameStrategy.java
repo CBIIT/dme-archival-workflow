@@ -150,14 +150,14 @@ public enum MultipleTarsFileNameStrategy {
 	private static FolderName parseFolderName(String folderName) throws DmeSyncWorkflowException {
 		int delimiterIndex = folderName.lastIndexOf(FOLDER_NAME_DELIMITER);
 		int accessionIndex = folderName.lastIndexOf("_");
-		// Condition to verify the first folder format
+		// Condition to verify the prefix
 		if (delimiterIndex <= 0 || accessionIndex <= delimiterIndex + FOLDER_NAME_DELIMITER.length()
 				|| accessionIndex + 2 >= folderName.length()) {
 			throw invalidFolderName(folderName);
 		}
 		String prefix = folderName.substring(0, delimiterIndex);
 
-		// Condition to verify the last folder format
+		// Condition to verify there is Interaction protein folder
 		String label = folderName.substring(delimiterIndex + FOLDER_NAME_DELIMITER.length(), accessionIndex);
 		if (StringUtils.isBlank(prefix) || StringUtils.isBlank(label)) {
 			throw invalidFolderName(folderName);
@@ -175,6 +175,36 @@ public enum MultipleTarsFileNameStrategy {
 		String message = "Folder name does not match the folder-range naming convention: " + folderName;
 		logger.error(message);
 		return new DmeSyncWorkflowException(message);
+	}
+	
+	/**
+	 * Validates that every folder follows the folder-range naming convention and
+	 * shares the same prefix.
+	 *
+	 * @param folders folders selected for folder-range TAR processing
+	 * @throws DmeSyncWorkflowException if a folder name is malformed or prefixes differ
+	 */
+	public void validateFolderNames(List<File> folders) throws DmeSyncWorkflowException {
+	  if (this != FOLDER_RANGE || folders == null || folders.isEmpty()) {
+	    return;
+	  }
+
+	  String expectedPrefix = null;
+	  
+	  // Condition to verify the sub folders format
+	  // It checks that the folder name has the expected structure: a non-empty prefix, the _and_ separator, a non-empty label
+	  for (File folder : folders) {
+	    FolderName parsed = parseFolderName(folder.getName());
+
+	    if (expectedPrefix == null) {
+	      expectedPrefix = parsed.prefix;
+	    } else if (!expectedPrefix.equals(parsed.prefix)) {
+	      String message = "Sub folders have different prefixes: "
+	          + expectedPrefix + " and " + parsed.prefix;
+	      logger.error("{} Folder: {}", message, folder.getName());
+	      throw new DmeSyncWorkflowException(message);
+	    }
+	  }
 	}
 
 	/**
