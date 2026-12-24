@@ -37,6 +37,7 @@ import gov.nih.nci.hpc.dmesync.util.WorkflowConstants;
 import gov.nih.nci.hpc.dmesync.workflow.DmeSyncPathMetadataProcessor;
 import gov.nih.nci.hpc.dmesync.workflow.DmeSyncTask;
 import gov.nih.nci.hpc.dmesync.workflow.MessageService;
+import gov.nih.nci.hpc.dmesync.service.MultipleTarsFileNameStrategy;
 
 /**
  * DME Sync Process Multiple Tar Task Implementation
@@ -115,7 +116,7 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
  				tarMappingFile = new File(tarMappingDir,
  							(tarFileNameFormat + "_TarContentsFile.txt"));
 				
-				BufferedWriter notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
+				BufferedWriter notesWriter ;
                 int totalFilesInTars = 0;
 
 				logger.info("[{}] Started multiple tar files processing in {}", super.getTaskName(),
@@ -134,12 +135,30 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					    files = TarUtil.excludeBatchFoldersByPrefix(files, preRule.multipleTarsExcludeFoldersPrefix);
 					}
 					
-					Arrays.sort(files, Comparator.comparing(File::lastModified));
+					
 
 					if (preRule.multipleTarsBatchFolders) {
+						    // sort the files based on the last modified date
+						    Arrays.sort(files, Comparator.comparing(File::lastModified));
+						    notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
 							object = processGroupedFolderTarsRequests(object, files, tarWorkDir, notesWriter , config);
+							
 					}else {
+						// Retrieve the fileNameStrategy from the DOC_PREPROCESSING_RULE table
+						MultipleTarsFileNameStrategy fileNameStrategy =
+								MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy);
+						
+						// Some strategies select only folders and skip the files.  identify the skipped files and list them in the comment column.
+						File[] unarchivedFiles = fileNameStrategy.selectUnarchivedFiles(files);
+						object.setComments(buildUnarchivedFilesComment(unarchivedFiles));
+						
+						// Select and sort the files based on the filename stategy.
+						files = fileNameStrategy.selectAndSortFiles(files);
+						
 					List<File> fileList = new ArrayList<>(Arrays.asList(files));
+					// Validate the folder names for folder-range folders before creating the batches.
+					fileNameStrategy.validateFolderNames(fileList);
+					notesWriter = new BufferedWriter(new FileWriter(tarMappingFile));
 					int expectedTarRequests = (fileList.size() + preRule.multipleTarsFilesCount - 1) / preRule.multipleTarsFilesCount;
 					
 				   // setting the expected tars count in DB , In the case of rerun the statusInfo row will already have the getTarContentsCount value.
@@ -157,7 +176,11 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 						int end = (Math.min(start + preRule.multipleTarsFilesCount, fileList.size()))-1;
 						totalFilesInTars = end+1;
 						List<File> subList = fileList.subList(start, end+1);
-						String tarFileName = tarFileNameFormat + "_part_" + (i + 1) +"_of_" + expectedTarRequests + ".tar";
+						
+						// Generate the tar FileName based on the strategy
+						String tarFileName = fileNameStrategy.createTarFileName(tarFileNameFormat, subList,
+								i + 1, expectedTarRequests);
+
 						String tarFilePath = tarWorkDir + File.separatorChar + tarFileName;
 						tarFilePath = Paths.get(tarFilePath).normalize().toString();
 						int tarContentsCount = end-start + 1;
@@ -587,7 +610,20 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 
 		return object;
 	}
-
+    
+	
+	private String buildUnarchivedFilesComment(File[] files) {
+		if (files.length == 0) {
+			return null;
+		}
+		String fileList = Arrays.stream(files)
+				.map(File::getName)
+				.sorted()
+				.collect(Collectors.joining(","));
+		return "The following files in this prediction folder were not archived because "
+				+ "files in the folder are excluded:\n" + fileList;
+	}
+	
 
 	
 

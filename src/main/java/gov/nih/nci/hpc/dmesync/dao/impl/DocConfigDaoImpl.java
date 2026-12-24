@@ -115,6 +115,7 @@ public class DocConfigDaoImpl implements DocConfigDao {
                 "1".equals(rs.getString("MULTIPLE_TARS_BATCH_FOLDERS")),
                 rs.getString("MULTIPLE_TARS_BATCH_FOLDER_DELIMITER"),
                 rs.getInt("MULTIPLE_TARS_BATCH_FOLDER_DELIMITER_LEVEL"),
+                rs.getString("MULTIPLE_TARS_FILE_NAME_STRATEGY"),
                 rs.getInt("VERSION")
             ), docId);
         // 6. DOC_UPLOAD_CONFIG

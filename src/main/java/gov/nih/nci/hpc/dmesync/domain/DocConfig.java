@@ -164,6 +164,7 @@ public class DocConfig {
 		public final boolean multipleTarsBatchFolders;
 		public final String multipleTarsBatchFolderDelimiter;
 		public final Integer multipleTarsBatchFolderLevel;
+		public final String multipleTarsFileNameStrategy;
 		public final int version;
 
 		public PreprocessingRule(boolean extractMetadata, String extractMetadataExt, String tarExcludeFolder, String tarExcludeFiles,
@@ -173,7 +174,7 @@ public class DocConfig {
 				String multipleTarsDirFolders, String multipleTarsDirFoldersPrefix,
 				String multipleTarsExcludeFoldersPrefix, boolean multipleTarsFilesValidation,
 				boolean multipleTarsBatchFolders, String multipleTarsBatchFolderDelimiter,
-				Integer multipleTarsBatchFolderLevel, int version) {
+				Integer multipleTarsBatchFolderLevel, String multipleTarsFileNameStrategy, int version) {
 			this.extractMetadata = extractMetadata;
 			this.extractMetadataExt = extractMetadataExt;
 			this.tarExcludeFolder = tarExcludeFolder;
@@ -196,6 +197,7 @@ public class DocConfig {
 			this.multipleTarsBatchFolders = multipleTarsBatchFolders;
 			this.multipleTarsBatchFolderDelimiter = multipleTarsBatchFolderDelimiter;
 			this.multipleTarsBatchFolderLevel = multipleTarsBatchFolderLevel;
+			this.multipleTarsFileNameStrategy = multipleTarsFileNameStrategy;
 			this.version = version;
 		}
 	}
