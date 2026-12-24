@@ -181,6 +181,8 @@ The following properties can be configured in the tables:
 * `EXTRACT_METADATA` - Indicates whether metadata extraction is enabled. 1 = yes, 0 = no.
 * `EXTRACT_METADATA_EXT` - File extension used for metadata extraction.
 * `TAR_EXCLUDE_FOLDER` - List of comma separated folders to exclude from tar processing. If specified, folders that match the folder names in a comma separated list will be excluded from the tar ball.
+* `TAR_EXCLUDE_FILE` - Comma-separated glob patterns for files to exclude from TAR processing, for example `**/*slurm,**/*DS_Store,**/*log,**/*test,**/*stderr,**/*stdout,**/*outs`.
+* `TAR_INCLUDE_EMPTY_DIRECTORIES` - Indicates whether empty directories should be written as TAR entries. `1` = yes, `0` = no (default). Empty directories are reported either way.
 * `TAR_CONTENTS_FILE` - Indicates whether a tar contents file should be generated which includes files in each tar and archive. 1 = yes, 0 = no.
 * `TAR_EXCLUDED_CONTENTS_FILE` - Indicates whether the system will enable creation of a tar contents file to list the files that are included in a tar archive which are broken symlinks. 1 = yes, 0 = no.
 * `TAR_FILE_EXIST` - If specified, it will check whether a file with the specified file name exists before tar operation is performed.

@@ -18,10 +18,12 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.PathMatcher;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -49,7 +51,8 @@ public class TarUtil {
    * @param files the files to tar
    * @throws Exception if archive creation fails
    */
-  public static void tar(String name, List<String> excludeFolders, boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories ,
+  public static void tar(String name, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
+		  boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories ,
 		  File... files) throws Exception {
 	  Set<Path> realPathsIncludedInTar = new HashSet<>();
 	  List<File> includedFiles = new ArrayList<>();
@@ -79,7 +82,8 @@ public class TarUtil {
    * @param files files the files to tar and compress
  * @throws Exception 
    */
-  public static void targz(String name, List<String> excludeFolders, boolean ignoreBrokenLinksInTar,boolean includeEmptyDirectories, File... files) throws Exception {
+  public static void targz(String name, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
+		  boolean ignoreBrokenLinksInTar,boolean includeEmptyDirectories, File... files) throws Exception {
 	  Set<Path> realPathsIncludedInTar = new HashSet<>();
 	  List<File> includedFiles = new ArrayList<>();
 	  List<File> excludedFiles = new ArrayList<>();
@@ -298,7 +302,7 @@ public class TarUtil {
   /**
    * /**
    * Recursively adds supported files to the archive and records empty folders for reporting.
-   * Excluded folders are checked before adding any directory entry or traversing their contents.
+   * Excluded folders, files are checked before adding any directory entry or traversing their contents.
    * <p>
    * Behavior summary:
    * <ul>
@@ -314,6 +318,7 @@ public class TarUtil {
    * @param file current file or directory to add
    * @param dir current relative path prefix used inside the TAR
    * @param excludeFolders list of directory names to exclude (exact name match)
+   * @param excludeFilePatterns list of file patterns  to exclude
    * @param ignoreBrokenLinksInTar when `true`, broken or unreadable symlink targets are skipped
  * @param includeEmptyDirectories 
    * @param realPathsIncludedInTar set of canonical/real paths already added, used to prevent duplicates
@@ -323,7 +328,7 @@ public class TarUtil {
    * @throws Exception when a required file cannot be read, a symlink is broken and not ignored,
    *                   or TAR stream operations fail
    */
-  private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders, List<String> excludeFileMatchers,
+  private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
 		  
 				boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories, Set<Path> realPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles, List<File> emptyDirectories ) throws Exception {
 
@@ -331,11 +336,18 @@ public class TarUtil {
 		String entry = dir + File.separator + file.getName();
 		Path path = file.toPath();
 
-	  // Handle symbolic links explicitly to control broken links.
+	  // Exclude files based on the provided TAR file patterns.
+		 if (!Files.isDirectory(path) && matchesExcludedFile(entry, excludeFileMatchers)) {
+		    logger.info("{} is excluded by TAR file pattern", entry);
+		    return;
+		  }
+		  
+	  // Handle symbolic links explicitly to control broken links and duplicate links.
 		if (Files.isSymbolicLink(path)) {
-			Path linkTarget = Files.readSymbolicLink(path);
 		 // Resolve symlink target to a real/canonical path.
 			Path resolvedPath;
+			
+			// Attempt to resolve the symlink target, handling broken links according to the ignoreBrokenLinksInTar flag.
 			try {
 				resolvedPath = path.toRealPath();
 			} catch (IOException e) {
@@ -347,38 +359,46 @@ public class TarUtil {
 				}
 				throw new Exception("Broken symbolic link detected: " + path, e);
 			}
+			
 		  // Validate that resolved target is accessible.
 			if (!Files.exists(resolvedPath) || !Files.isReadable(resolvedPath)) {
+				
+				// Optionally skip broken links instead of failing archive creation.
 				if (ignoreBrokenLinksInTar) {
 					logger.warn("Skipping unreadable symbolic link target {} -> {}", path, resolvedPath);
 					excludedFiles.add(file);
 					return;
 				}
+				// Fail the archive creation if the symlink target is inaccessible and not ignored.
 				throw new Exception("Broken symbolic link detected: " + resolvedPath + " (target is inaccessible)");
 			}
 			
+		// If the target of the symlink is inside the original folder being archived, skip it to avoid duplicate content.            
+			if (resolvedPath.startsWith(path)) {
+			      // Preserve links that point inside the archived source tree.
+				logger.info(
+						"Preserving the symbolic link {} because target is already included in normal traversal execution: {}",
+						path, resolvedPath);
+				  TarArchiveEntry linkEntry = new TarArchiveEntry(entry, TarConstants.LF_SYMLINK);
+				  linkEntry.setLinkName(Files.readSymbolicLink(path).toString());
+				  linkEntry.setModTime(file.lastModified());
+				  // Add the symlink entry to the TAR
+			      out.putArchiveEntry(linkEntry);
+				  out.closeArchiveEntry();
+				  // Record the symlink as included for contents file.
+				  includedFiles.add(file);
+			      return;
+			 }
 			
-			// If the target of the symlink is inside the original folder being archived, skip it to avoid duplicate content.
-			Path originalRoot = path.toRealPath();
-            boolean targetIsInsideOriginalFolder = resolvedPath.startsWith(originalRoot);
-			if(targetIsInsideOriginalFolder) {
-			logger.info("Preserving the symbolic link {} because target is already included in normal traversal execution: {}", path, resolvedPath);
-			TarArchiveEntry linkEntry =
-		            new TarArchiveEntry(entry, TarConstants.LF_SYMLINK);
-		    linkEntry.setLinkName(linkTarget.toString());
-		    out.putArchiveEntry(linkEntry);
-		    out.closeArchiveEntry();
-		    return;
-			}
-	       // Prevent duplicate entries when multiple symlinks point to same real target.
+	       // Prevent archiving the same target more than once through symbolic links mainly used when links outside the tarring folder.
 			if (realPathsIncludedInTar.contains(resolvedPath)) {
 				logger.info("Skipping symbolic link {} because target is already included: {}", path, resolvedPath);
 				return;
 			}
 			
-
 			// If symlink points to a directory, recurse into target contents.
 			if (Files.isDirectory(resolvedPath)) {
+			      // Excluded directories are skipped before their children are visited.
 				if (excludeFolders != null && !excludeFolders.isEmpty() && excludeFolders.contains(file.getName())) {
 					logger.info("{} is excluded for tar", file.getName());
 					return;
@@ -391,6 +411,7 @@ public class TarUtil {
 				File[] children = resolvedPath.toFile().listFiles();
 				if (children != null) {
 				if (children.length == 0) {
+			       // Record empty folders for reporting whether or not they are added to the TAR.
 					emptyDirectories.add(file);
 					if (includeEmptyDirectories) {
 						// TAR needs an explicit directory entry to preserve an empty folder on extraction.
@@ -400,17 +421,17 @@ public class TarUtil {
 						out.closeArchiveEntry();
 						includedFiles.add(file);
 					}
-				} else {
+				} 
+				// Recurse into the directory contents.
 					for (File child : children) {
 						addToArchive(out, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 								realPathsIncludedInTar, includedFiles, excludedFiles, emptyDirectories);
 					}
-				}
 			 }
 				return;
 			}
 
-		// Symlink points to a file: archive target content under link-derived entry path.
+		    // Store the resolved file contents under the symbolic link's archive path.
 			out.putArchiveEntry(new TarArchiveEntry(resolvedPath.toFile(), entry));
 			try (FileInputStream in = new FileInputStream(resolvedPath.toFile())) {
 				IOUtils.copy(in, out);
@@ -421,8 +442,7 @@ public class TarUtil {
 			return;
 		}
 
-
-	    // Regular file: write directly to TAR and mark as included.		
+	    // Regular file: write directly to TAR and add to included list.		
 		if (file.isFile()) {
 			Path realPath = path.toRealPath();
 			realPathsIncludedInTar.add(realPath);
@@ -433,19 +453,38 @@ public class TarUtil {
 			}
 			out.closeArchiveEntry();
 			includedFiles.add(file);
+			
 		// Directory exclusion by exact directory name.
 		} else if (file.isDirectory() && excludeFolders != null && !excludeFolders.isEmpty()
 				&& excludeFolders.contains(file.getName())) {
 			logger.info("{} is excluded for tar", file.getName());
+			
 		// Directory recursion.
 		} else if (file.isDirectory()) {
+			
+			// Check read permission before traversing the directory.
 			if (!Files.isReadable(path)) {
 				throw new Exception("No Read permission to " + file.getAbsolutePath());
 			}
+			
 			File[] children = file.listFiles();
+			
 			if (children != null) {
+				if (children.length == 0) {
+					// Record empty folders for reporting whether or not they are added to the TAR.
+					emptyDirectories.add(file);
+					if (includeEmptyDirectories) {
+						// TAR needs an explicit directory entry to preserve an empty folder on extraction.
+						TarArchiveEntry directoryEntry = new TarArchiveEntry(entry + "/");
+						directoryEntry.setModTime(file.lastModified());
+						out.putArchiveEntry(directoryEntry);
+						out.closeArchiveEntry();
+						includedFiles.add(file);
+					}
+				}
+				// Recurse into the directory contents.
 				for (File child : children) {
-					addToArchive(out, child, entry, excludeFolders, ignoreBrokenLinksInTar, includeEmptyDirectories,
+					addToArchive(out, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 							realPathsIncludedInTar , includedFiles , excludedFiles , emptyDirectories);
 				}
 			}
@@ -547,7 +586,7 @@ public class TarUtil {
  	 * @param excludeFolders List of folder names to exclude from counting
  	 * @return total files in that list of passed files/folders, honoring exclusions
  	 */
-	public static long countRegularFilesRecursively(List<File> entries, List<String> excludeFolders) throws Exception {
+	public static long countRegularFilesRecursively(List<File> entries, List<String> excludeFolders , List<String> excludeFileMatchers) throws Exception {
 		if (entries == null || entries.isEmpty()) {
 			return 0;
 		}
@@ -651,5 +690,54 @@ public class TarUtil {
       // Check if the sourceDirLeafNode matches the generated regex
       return sourceDirLeafNode.matches(regex);
   }
+  
+  /**
+   * Converts a list of file exclusion patterns into PathMatcher objects for efficient matching.
+   * @param excludeFilePatterns List of file patterns to exclude (e.g., "*.tmp", "logs/*")
+   * @return List of PathMatcher objects corresponding to the provided patterns
+   */
+	private static List<PathMatcher> getExcludeFileMatchers(List<String> excludeFilePatterns) {
+		
+		List<PathMatcher> matchers = new ArrayList<>();
+		// Convert each non-blank pattern into a PathMatcher using the "glob:" syntax.
+		if (excludeFilePatterns != null) {
+			for (String pattern : excludeFilePatterns) {
+				if (StringUtils.isNotBlank(pattern)) {
+					matchers.add(FileSystems.getDefault().getPathMatcher("glob:" + pattern.trim()));
+				}
+			}
+		}
+		return matchers;
+	}
+
+	/**
+	 * Checks whether the given entry path matches any of the provided exclusion patterns.
+	 * The matching is done against both the relative path and a nested path prefixed with "root".
+	 *
+	 * @param entry The relative path of the file/directory to check (e.g., "subdir/file.txt")
+	 * @param excludeFileMatchers List of PathMatcher objects representing exclusion patterns
+	 * @return true if the entry matches any exclusion pattern, false otherwise
+	 */
+	private static boolean matchesExcludedFile(String entry, List<PathMatcher> excludeFileMatchers) {
+		// If there are no exclusion patterns, the entry cannot be excluded.
+		if (excludeFileMatchers.isEmpty()) {
+			return false;
+		}
+		
+		// Normalize the entry path to use forward slashes and remove any leading "./"
+		String normalizedEntry = entry.replace(File.separatorChar, '/');
+		while (normalizedEntry.startsWith("./")) {
+			normalizedEntry = normalizedEntry.substring(2);
+		}
+		
+		// Create Path objects for both the relative entry and a nested entry prefixed with "root"
+		Path relativeEntry = Paths.get(normalizedEntry);
+		Path nestedEntry = Paths.get("root").resolve(relativeEntry);
+		
+		// Check if the entry matches any of the exclusion patterns, either as a relative path or as a nested path.
+		return excludeFileMatchers.stream()
+				.anyMatch(matcher -> matcher.matches(relativeEntry) || matcher.matches(nestedEntry));
+	}
+
   
 }

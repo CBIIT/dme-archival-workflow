@@ -79,7 +79,9 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		final HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails = object.getDataObjectRegistrationRequestDTO();
 		List<String> excludeFolders = preRule.tarExcludeFolder == null || preRule.tarExcludeFolder.isEmpty() ? null
 				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFolder.split(",")));
-		
+		// Excluded files patterns
+		List<String> excludeFilePatterns = preRule.tarExcludeFiles == null || preRule.tarExcludeFiles.isEmpty() ? null
+				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFiles.split(",")));
 		long maxAllowedFileSize = Long.parseLong(maxRecommendedFileSize);
 
 
@@ -121,7 +123,8 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			// should be done for files in folders
 			if (preRule.processMultipleTars && object.getTarIndexStart() != null && object.getTarIndexEnd() != null) {
 
-				object=createTarForFiles(object, sourceDirPath, tarWorkDirPath.toString(), excludeFolders , hpcDataObjectRegistrationRequestDetails, config);
+				object=createTarForFiles(object, sourceDirPath, tarWorkDirPath.toString(), excludeFolders , excludeFilePatterns,
+						hpcDataObjectRegistrationRequestDetails, config);
 				
 			} else {
 				long folderSize=TarUtil.getDirectorySize(originalFilePath,excludeFolders);
@@ -148,12 +151,12 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 				}
 				if (pre.compressTar) {
 					if (!upload.dryRun) {
-						TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+						TarUtil.targz(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
 								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				} else {
 					if (!upload.dryRun) {
-						TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+						TarUtil.tar(tarFile, excludeFolders, excludeFilePatterns , preRule.tarIgnoreBrokenLink,
 								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				}
@@ -202,7 +205,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 	}
 
 	private StatusInfo createTarForFiles(StatusInfo object, Path sourceDirPath, String tarWorkDir,
-			List<String> excludeFolders, HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails,
+			List<String> excludeFolders, List<String> excludeFilePatterns, HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails,
 			DocConfig config) throws Exception {
 		
 		DocConfig.SourceConfig sourceConfig = config.getSourceConfig();
@@ -286,7 +289,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			int start = object.getTarIndexStart().intValue();
 			int end = object.getTarIndexEnd().intValue();
 			List<File> subList = fileList.subList(start, end+1);
-			totalFiles = TarUtil.countRegularFilesRecursively(subList,excludeFolders);
+			totalFiles = TarUtil.countRegularFilesRecursively(subList,excludeFolders , excludeFilePatterns);
 	        filesArray = new File[subList.size()];
 	        subList.toArray(filesArray);
 		}
@@ -296,12 +299,12 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			tarFile = tarFile + ".gz";
 			tarFileName = tarFileName + ".gz";
 			if (!upload.dryRun) {
-				TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+				TarUtil.targz(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
 						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		} else {
 			if (!upload.dryRun) {
-				TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink,
+				TarUtil.tar(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
 						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		}
