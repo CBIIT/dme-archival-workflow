@@ -47,6 +47,11 @@ on:
         required: false
         type: boolean
         default: false
+      ncilp_av_63newp_nci_nih_gov:
+        description: "Deploy to ncilp-av-63newp.nci.nih.gov"
+        required: false
+        type: boolean
+        default: false
 
 run-name: "${{ inputs.action == 'start' && 'Start' || inputs.action == 'restart' && 'Restart' || 'Stop' }} (DME ARCHIVAL WORKFLOW ${{ inputs.environment }})"
 
@@ -94,6 +99,10 @@ jobs:
 
           if [ "${{ inputs.ncias_p2140_v_nci_nih_gov }}" = "true" ]; then
             add_server "ncias-p2140-v.nci.nih.gov" "ncias-p2140-v.nci.nih.gov"
+          fi
+
+          if [ "${{ inputs. ncilp_av_63newp_nci_nih_gov}}" = "true" ]; then
+            add_server "ncilp-av-63newp.nci.nih.gov" "ncilp-av-63newp.nci.nih.gov"
           fi
 
           matrix="${matrix}]}"
@@ -169,7 +178,7 @@ jobs:
           target_host="${{ matrix.host }}"
 
           sudo -iu "$RUNNER_SSH_USER" ssh -o IdentitiesOnly=yes "${SSH_USER}@${target_host}" \
-            "set -e; sudo systemctl stop ${SERVICE_NAME}; echo "Service stopped on ${target_host}."
+            "set -e; sudo systemctl stop ${SERVICE_NAME}; echo 'Service stopped on ${target_host}.'"
 
       - name: Start service
         if: inputs.action == 'start' || inputs.action == 'restart'
