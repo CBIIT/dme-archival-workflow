@@ -104,6 +104,7 @@ public class ExcelUtil {
       header.createCell(colCount++).setCellValue("UploadEndTimestamp");
       header.createCell(colCount++).setCellValue("DataTransferRate(Bytes/Sec)");
       header.createCell(colCount++).setCellValue("Error");
+      header.createCell(colCount++).setCellValue("Comments");
       header.createCell(colCount++).setCellValue("RetryCount");
       header.createCell(colCount++).setCellValue("Reattempts");
       header.createCell(colCount++).setCellValue("SourceFileName");
@@ -167,6 +168,7 @@ public class ExcelUtil {
           row.createCell(colCount++).setCellValue("");
         }
         row.createCell(colCount++).setCellValue(data.getError());
+        row.createCell(colCount++).setCellValue(limitExcelCellText(data.getComments()));
         row.createCell(colCount++).setCellValue(data.getRetryCount());
         row.createCell(colCount++).setCellValue(data.getReattempts() != null ? data.getReattempts() : 0);
         row.createCell(colCount++).setCellValue(data.getSourceFileName());
@@ -683,5 +685,25 @@ public class ExcelUtil {
 	final int exponent = (int) (Math.log(bytes) / Math.log(base));
 	final String unit = units[exponent];
 	return String.format("%.1f %s", bytes / Math.pow(base, exponent), unit);
+  }
+  
+  /**
+   * Limits text to Excel's maximum cell length for report output.
+   *
+   * @param text full text to display
+   * @return the original text if it fits, otherwise a shortened value
+   */
+  
+  private static String limitExcelCellText(String text) {
+      int maxCommentLength = org.apache.poi.ss.SpreadsheetVersion.EXCEL2007.getMaxTextLength();
+      if (text != null && text.length() > maxCommentLength) {
+        String suffix = " [truncated]";
+        int end = maxCommentLength - suffix.length();
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+          end--;
+        }
+        text = text.substring(0, end) + suffix;
+      }
+	return text;
   }
 }
