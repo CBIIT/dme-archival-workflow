@@ -51,16 +51,17 @@ public class TarUtil {
    * @param files the files to tar
    * @throws Exception if archive creation fails
    */
-  public static void tar(String name, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
+  public static void tar(String name, Path sourceDirPath, List<String> excludeFolders, List<String> excludeFilePatterns,
 		  boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories ,
 		  File... files) throws Exception {
 	  Set<Path> realPathsIncludedInTar = new HashSet<>();
 	  List<File> includedFiles = new ArrayList<>();
 	  List<File> excludedFiles = new ArrayList<>();
 	  List<File> emptyDirectories = new ArrayList<>();
+	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarArchiveOutputStream(name); ) {
       for (File file : files) {
-        addToArchive(out, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
+        addToArchive(out,sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories );
       }
       // Populate TarTaskContext inside the try block so that on success the list is
@@ -82,15 +83,16 @@ public class TarUtil {
    * @param files files the files to tar and compress
  * @throws Exception 
    */
-  public static void targz(String name, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
+  public static void targz(String name, Path sourceDirPath, List<String> excludeFolders, List<String> excludeFilePatterns,
 		  boolean ignoreBrokenLinksInTar,boolean includeEmptyDirectories, File... files) throws Exception {
 	  Set<Path> realPathsIncludedInTar = new HashSet<>();
 	  List<File> includedFiles = new ArrayList<>();
 	  List<File> excludedFiles = new ArrayList<>();
 	  List<File> emptyDirectories = new ArrayList<>();
+	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarGzArchiveOutputStream(name); ) {
       for (File file : files) {
-        addToArchive(out, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
+        addToArchive(out, sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, realPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories);
       }
       // Populate TarTaskContext inside the try block so that on success the list is
@@ -328,13 +330,14 @@ public class TarUtil {
    * @throws Exception when a required file cannot be read, a symlink is broken and not ignored,
    *                   or TAR stream operations fail
    */
-  private static void addToArchive(TarArchiveOutputStream out, File file, String dir, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
+  private static void addToArchive(TarArchiveOutputStream out, Path sourceDirPath, File file, String dir, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
 		  
 				boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories, Set<Path> realPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles, List<File> emptyDirectories ) throws Exception {
 
 	  // Build the relative TAR entry name for this node.
 		String entry = dir + File.separator + file.getName();
 		Path path = file.toPath();
+		Path originalRoot = path.toRealPath();
 
 	  // Exclude files based on the provided TAR file patterns.
 		 if (!Files.isDirectory(path) && matchesExcludedFile(entry, excludeFileMatchers)) {
@@ -373,8 +376,13 @@ public class TarUtil {
 				throw new Exception("Broken symbolic link detected: " + resolvedPath + " (target is inaccessible)");
 			}
 			
+			/*
+			 * Path originalRoot = path.toRealPath();
+            boolean targetIsInsideOriginalFolder = resolvedPath.startsWith(originalRoot);
+			 */
+			
 		// If the target of the symlink is inside the original folder being archived, skip it to avoid duplicate content.            
-			if (resolvedPath.startsWith(path)) {
+			if (resolvedPath.startsWith(sourceDirPath)) {
 			      // Preserve links that point inside the archived source tree.
 				logger.info(
 						"Preserving the symbolic link {} because target is already included in normal traversal execution: {}",
@@ -424,7 +432,7 @@ public class TarUtil {
 				} 
 				// Recurse into the directory contents.
 					for (File child : children) {
-						addToArchive(out, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
+						addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 								realPathsIncludedInTar, includedFiles, excludedFiles, emptyDirectories);
 					}
 			 }
@@ -484,7 +492,7 @@ public class TarUtil {
 				}
 				// Recurse into the directory contents.
 				for (File child : children) {
-					addToArchive(out, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
+					addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 							realPathsIncludedInTar , includedFiles , excludedFiles , emptyDirectories);
 				}
 			}
@@ -496,8 +504,10 @@ public class TarUtil {
   
   
   
-  public static long getDirectorySize(Path dir, List<String> excludeFolders) throws IOException {
+  public static long getDirectorySize(Path dir, List<String> excludeFolders , List<String> excludeFilePatterns) throws IOException {
 		final long[] size = { 0 };
+		final List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
+
 		
 		try {
 
@@ -516,6 +526,13 @@ public class TarUtil {
 			@Override
 			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
 				
+				// Use source-relative paths so glob patterns work at any nesting depth.
+		        String relativePath = dir.relativize(file).toString();
+		        if (!Files.isDirectory(file) && matchesExcludedFile(relativePath, excludeFileMatchers)) {
+		          logger.info("{} is excluded by TAR file pattern for size calculation", relativePath);
+		          return FileVisitResult.CONTINUE;
+		        }
+
 				 if (Files.isSymbolicLink(file)) {
                      try {
                          Path target = Files.readSymbolicLink(file);

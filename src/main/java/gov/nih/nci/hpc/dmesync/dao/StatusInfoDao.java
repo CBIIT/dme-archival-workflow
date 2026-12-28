@@ -53,14 +53,14 @@ public interface StatusInfoDao<T extends StatusInfo> extends JpaRepository<T, Lo
 
   
   /**
-   * findAllLikeOriginalFilePath
+   * findAllByDocAndLikeOriginalFilePath
    * 
    * @param originalFilePath the original file path
    * @param doc the docName
    * @return the list of StatusInfo objects
    */
   @Query("select s from StatusInfo s where s.originalFilePath like ?2 and s.doc =?1")
-  List<StatusInfo> findAllByDocAndLikeOriginalFilePath(String Doc,String originalFilePath);
+  List<StatusInfo> findAllByDocAndOriginalFilePath(String Doc,String originalFilePath);
   
   
   /**

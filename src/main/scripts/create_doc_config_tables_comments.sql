@@ -89,7 +89,7 @@ COMMENT ON COLUMN DOC_PREPROCESSING_RULE.EXTRACT_METADATA IS 'Indicates whether 
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.EXTRACT_METADATA_EXT IS 'File extension used for metadata extraction.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_EXCLUDE_FOLDER IS 'List of comma separated folders to exclude from tar processing. If specified, folders that matches the folder names in a comma separated list will be excluded from the tar ball.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_CONTENTS_FILE IS 'Indicates whether a tar contents file should be generated which includes files in the each tar and archive. 1 = yes, 0 = no.';
-COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_EXCLUDE_FILE IS 'Comma-separated glob patterns for files to exclude from tar processing, for example **/*slurm,**/*DS_Store,**/*log,**/*test,**/*stderr,**/*stdout,**/*outs.';
+COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_EXCLUDE_FILES IS 'Comma-separated glob patterns for files to exclude from tar processing, for example **/*slurm,**/*DS_Store,**/*log,**/*test,**/*stderr,**/*stdout,**/*outs.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_EXCLUDED_CONTENTS_FILE IS 'Indicates whether the system will enable creation of a tar contents file to list the files that are included in a tar archive which are broken symlinks.. 1 = yes, 0 = no.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_FILE_EXIST IS 'If specified, it will check whether a file with the specified file name exists before tar operation is performed.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.TAR_FILE_EXIST_EXT IS 'If specified, it will check whether a file with the specified file extension exists before tar operation is performed.';

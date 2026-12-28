@@ -262,7 +262,7 @@ class DmeSyncSchedulerPriorRunRetryTest {
     baseRow.setStartTimestamp(new Date(9));
     baseRow.setOriginalFilePath(existing.toString());
 
-    when(workflowSvc.findAllByDocAndLikeOriginalFilePath("DOC1", baseDir.toString() + "%"))
+    when(workflowSvc.findAllByDocAndOriginalFilePath("DOC1", baseDir.toString()))
         .thenReturn(List.of(baseRow));
 
     // (3) third call: rows for the previous runId that will be retried

@@ -127,7 +127,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 						hpcDataObjectRegistrationRequestDetails, config);
 				
 			} else {
-				long folderSize=TarUtil.getDirectorySize(originalFilePath,excludeFolders);
+				long folderSize=TarUtil.getDirectorySize(originalFilePath,excludeFolders , excludeFilePatterns);
 			    // check to validate is the folder to tar is less than maxFilesize
 				if (folderSize > maxAllowedFileSize) {
 					logger.error("[{}] error :Source folder with size {}  that exceeds the recommended file size of  {}",
@@ -151,12 +151,12 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 				}
 				if (pre.compressTar) {
 					if (!upload.dryRun) {
-						TarUtil.targz(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
-								preRule.tarIncludeEmptyDirectories, directory);
+						TarUtil.targz(tarFile, sourceDirPath , excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+								preRule.tarIncludeEmptyDirectories, directory );
 					}
 				} else {
 					if (!upload.dryRun) {
-						TarUtil.tar(tarFile, excludeFolders, excludeFilePatterns , preRule.tarIgnoreBrokenLink,
+						TarUtil.tar(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns , preRule.tarIgnoreBrokenLink,
 								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				}
@@ -299,12 +299,12 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			tarFile = tarFile + ".gz";
 			tarFileName = tarFileName + ".gz";
 			if (!upload.dryRun) {
-				TarUtil.targz(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+				TarUtil.targz(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
 						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		} else {
 			if (!upload.dryRun) {
-				TarUtil.tar(tarFile, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+				TarUtil.tar(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
 						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		}
@@ -402,21 +402,31 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 	}
 	
 	private void setEmptyDirectoryComments(StatusInfo object, Path sourceDirPath) {
+		
 		List<File> emptyDirectories = TarTaskContext.getEmptyDirectories();
-		if (emptyDirectories == null || emptyDirectories.isEmpty()) {
-			object.setComments(null);
-			return;
-		}
-		object.setComments(emptyDirectories.stream()
-				.map(directory -> {
-					try {
-						return sourceDirPath.relativize(directory.toPath()).toString();
-					} catch (IllegalArgumentException e) {
-						return directory.getAbsolutePath();
-					}
-				})
-				.map(path -> path.replace(File.separatorChar, '/'))
-				.collect(Collectors.joining(", ")));
+	    if (emptyDirectories == null || emptyDirectories.isEmpty()) {
+	        object.setComments(null);
+	        return;
+	    }
+
+	    Path sourceRoot = sourceDirPath.toAbsolutePath().normalize();
+	    String folderList = emptyDirectories.stream()
+	        .map(directory -> {
+	            Path folderPath = directory.toPath().toAbsolutePath().normalize();
+	            try {
+	                // Use source-relative paths so the report is concise and portable.
+	                return sourceRoot.relativize(folderPath).toString();
+	            } catch (IllegalArgumentException e) {
+	                // Fall back to an absolute path if the folder is outside the source root.
+	                return folderPath.toString();
+	            }
+	        })
+	        .map(path -> path.replace(File.separatorChar, '/'))
+	        .sorted()
+	        .collect(Collectors.joining(System.lineSeparator() + "- ", "- ", ""));
+
+	    object.setComments("Empty folders found in source:"
+	        + System.lineSeparator() + folderList);
 	}
 
 

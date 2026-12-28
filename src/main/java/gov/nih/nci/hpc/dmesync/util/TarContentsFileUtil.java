@@ -81,9 +81,11 @@ public class TarContentsFileUtil {
 						// Target is outside the source tree; record the absolute path.
 						targetStr = resolvedTarget.toString().replace(File.separatorChar, '/');
 					}
-					if(!isIncludedContentsFile) {
+					if(!isIncludedContentsFile || Files.isDirectory(filePath)) {
+						// Directory symlinks and broken symkinks have no file content to hash; retain the link target in the manifest.
 					      rows.add(new String[]{"SYMLINK", normalizedRelPath, "-" , "-" , resolvedTarget.toString()});
 					}else {
+					
 					String md5 = computeMd5(filePath.toFile());
 					rows.add(new String[]{"SYMLINK", normalizedRelPath, String.valueOf(Files.size(filePath)), "md5:" + md5, targetStr});
 					}
