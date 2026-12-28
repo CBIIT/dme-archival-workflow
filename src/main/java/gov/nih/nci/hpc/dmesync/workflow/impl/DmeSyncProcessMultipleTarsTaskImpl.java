@@ -297,7 +297,7 @@ public class DmeSyncProcessMultipleTarsTaskImpl extends AbstractDmeSyncTask impl
 					if (upload.verifyPrevUpload) {
 						// If local, get the query based on original file Path movies
 						totalRequestsForFolder = dmeSyncWorkflowService.getService(access)
-								.findAllByDocAndOriginalFilePath(config.getDocName(), object.getOriginalFilePath());
+								.findAllByDocAndLikeOriginalFilePath(config.getDocName(), object.getOriginalFilePath());
 					} else {
 						// If local, get the query based on run_id
 						totalRequestsForFolder = dmeSyncWorkflowService.getService(access)

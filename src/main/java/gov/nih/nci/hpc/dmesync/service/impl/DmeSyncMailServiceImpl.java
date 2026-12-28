@@ -193,7 +193,7 @@ public class DmeSyncMailServiceImpl implements DmeSyncMailService {
 			for (String name : folderPaths) {
 				if (name.contains("movies")) {
 					List<StatusInfo> allUploads = dmeSyncWorkflowService.getService(access)
-							.findAllByDocAndOriginalFilePath(config.getDocName(), name);
+							.findAllByDocAndLikeOriginalFilePath(config.getDocName(), name);
 					// Removing the movies folder, tar contents file since we are only displaying the data for tars
 					allUploads.removeIf(file -> {
 			            String filename = file.getSourceFileName();
@@ -295,7 +295,7 @@ public class DmeSyncMailServiceImpl implements DmeSyncMailService {
 		Set<String> tarFolders = new HashSet<>();
 		for (String folder : folderPaths) {
 			List<StatusInfo> rows = dmeSyncWorkflowService.getService(access)
-					.findAllByDocAndOriginalFilePath(config.getDocName(), folder);
+					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), folder);
 			rowsByFolder.put(folder, rows);
 			// Only folders where workflow is TAR'd are aggregated; file uploads are not aggregated
 			if (rows.stream().anyMatch(p -> !TarUtil.isSelectiveScanFileUpload(Paths.get(p.getOriginalFilePath())))) {
@@ -314,7 +314,7 @@ public class DmeSyncMailServiceImpl implements DmeSyncMailService {
 		for (String folder : tarFolders) {
 
 			List<StatusInfo> folderRows = dmeSyncWorkflowService.getService(access)
-					.findAllByDocAndOriginalFilePath(config.getDocName(), folder);
+					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), folder);
 
 			Optional<StatusInfo> tarRecordOpt = folderRows.stream()
 					.filter(p -> !p.getSourceFilePath().endsWith(WorkflowConstants.tarContentsFileEndswith)

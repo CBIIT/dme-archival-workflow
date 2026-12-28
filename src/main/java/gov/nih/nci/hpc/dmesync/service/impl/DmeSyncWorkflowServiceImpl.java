@@ -88,8 +88,8 @@ public class DmeSyncWorkflowServiceImpl implements DmeSyncWorkflowService {
   }
   
   @Override
-  public List<StatusInfo> findAllByDocAndOriginalFilePath(String doc,String originalFilePath) {
-    return statusInfoDao.findAllByDocAndOriginalFilePath(doc,originalFilePath);
+  public List<StatusInfo> findAllByDocAndLikeOriginalFilePath(String doc,String originalFilePath) {
+    return statusInfoDao.findAllByDocAndLikeOriginalFilePath(doc,originalFilePath);
   }
 
   @Override

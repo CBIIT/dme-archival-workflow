@@ -561,7 +561,7 @@ public class DmeSyncScheduler implements DocWorkflowExecutor {
 				   TarUtil.matchesAnyMultipleTarFolder( preRule.multipleTarsDirFolders , file.getName() )) {
 			logger.info("checking if all the Multiple Tars got uploaded {}",file.getAbsolutePath());
 			List<StatusInfo> mulitpleTarRequests = dmeSyncWorkflowService.getService(access)
-					.findAllByDocAndOriginalFilePath(config.getDocName(),file.getAbsolutePath());
+					.findAllByDocAndLikeOriginalFilePath(config.getDocName(),file.getAbsolutePath());
 			
 			if (!mulitpleTarRequests.isEmpty()) {
 				// Retrieve the original Tar object where multiple tars are created mainly for rerun 
@@ -615,7 +615,7 @@ public class DmeSyncScheduler implements DocWorkflowExecutor {
 			logger.info("checking if all the folder and contents file got uploaded {}", file.getAbsolutePath());
 
 			List<StatusInfo> tarFolderRequests = dmeSyncWorkflowService.getService(access)
-					.findAllByDocAndOriginalFilePath(config.getDocName(), file.getAbsolutePath());
+					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), file.getAbsolutePath());
 
 			if (tarFolderRequests.isEmpty()) {
 				// No records for the path folder in database; running this folder for first time
@@ -1335,7 +1335,7 @@ public class DmeSyncScheduler implements DocWorkflowExecutor {
 
 	    // derive previous run id by scanning recent rows under baseDir and picking the newest runId != current runId.
 	    List<StatusInfo> baseRows =
-	        dmeSyncWorkflowService.getService(access).findAllByDocAndOriginalFilePath(doc, syncBaseDir);
+	        dmeSyncWorkflowService.getService(access).findAllByDocAndLikeOriginalFilePath(doc, syncBaseDir + "%");
 
 	    String previousRunId = baseRows.stream()
 	        .filter(s -> s != null

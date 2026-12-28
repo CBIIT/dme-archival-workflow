@@ -62,7 +62,7 @@ public interface DmeSyncWorkflowService {
    * @return the list of StatusInfo objects
    */
   
-  public List<StatusInfo> findAllByDocAndOriginalFilePath(String doc,String originalFilePath);
+  public List<StatusInfo> findAllByDocAndLikeOriginalFilePath(String doc,String originalFilePath);
 
   /**
    * findStatusInfoByRunIdAndDoc
