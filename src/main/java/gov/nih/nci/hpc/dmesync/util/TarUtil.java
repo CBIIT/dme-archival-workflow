@@ -242,15 +242,11 @@ public class TarUtil {
    * @throws IOException on IO error
    */
   public static int countFilesinTar(String name) throws IOException {
-	  int count = 0;
+	  
 	  try (TarFile tarFile = new TarFile(new File(name))) {
 		  
-		 for (TarArchiveEntry entry : tarFile.getEntries()) {
-		      if (entry.isFile()) {
-		        count++;
-		      }
-		    }
-		  return count;  
+		return tarFile!=null?tarFile.getEntries().size():0;     
+		
 	  }catch (IOException e) {
 	      logger.info("{} have issues or corrupted"
 	      		+ "", name ,e.getMessage());
@@ -404,6 +400,13 @@ public class TarUtil {
 			Path targetArchivePath = archivedPathsIncludedInTar.get(resolvedPath);
 		    if (targetArchivePath != null) {
 		    
+		    	// If the symlink points to a directory, check if it is empty and record it for reporting.
+				if (Files.isDirectory(resolvedPath)) {
+					File[] targetChildren = resolvedPath.toFile().listFiles();
+					if (targetChildren != null && targetChildren.length == 0) {
+						emptyDirectories.add(file);
+					}
+				}
 		      Path linkArchivePath = Paths.get(entry).normalize();
 		      Path linkParent = linkArchivePath.getParent();
 		      if (linkParent == null) {
