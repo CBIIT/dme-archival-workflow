@@ -289,7 +289,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			int start = object.getTarIndexStart().intValue();
 			int end = object.getTarIndexEnd().intValue();
 			List<File> subList = fileList.subList(start, end+1);
-			totalFiles = TarUtil.countRegularFilesRecursively(subList,excludeFolders , excludeFilePatterns);
+			totalFiles = TarUtil.countRegularFilesRecursively(subList, excludeFolders , excludeFilePatterns);
 	        filesArray = new File[subList.size()];
 	        subList.toArray(filesArray);
 		}
