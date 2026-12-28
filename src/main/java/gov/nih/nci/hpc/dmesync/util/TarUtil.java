@@ -337,13 +337,13 @@ public class TarUtil {
 	  // Build the relative TAR entry name for this node.
 		String entry = dir + File.separator + file.getName();
 		Path path = file.toPath();
-		Path originalRoot = path.toRealPath();
 
 	  // Exclude files based on the provided TAR file patterns.
 		 if (!Files.isDirectory(path) && matchesExcludedFile(entry, excludeFileMatchers)) {
 		    logger.info("{} is excluded by TAR file pattern", entry);
 		    return;
 		  }
+		 
 		  
 	  // Handle symbolic links explicitly to control broken links and duplicate links.
 		if (Files.isSymbolicLink(path)) {
@@ -376,10 +376,11 @@ public class TarUtil {
 				throw new Exception("Broken symbolic link detected: " + resolvedPath + " (target is inaccessible)");
 			}
 			
-			/*
-			 * Path originalRoot = path.toRealPath();
-            boolean targetIsInsideOriginalFolder = resolvedPath.startsWith(originalRoot);
-			 */
+		 // Excluded directories are skipped before their children are visited.
+			if (Files.isDirectory(resolvedPath) && excludeFolders != null && excludeFolders.contains(file.getName())) {
+				logger.info("{} is excluded for tar", file.getName());
+				return;
+			}
 			
 		// If the target of the symlink is inside the original folder being archived, skip it to avoid duplicate content.            
 			if (resolvedPath.startsWith(sourceDirPath)) {
@@ -406,11 +407,6 @@ public class TarUtil {
 			
 			// If symlink points to a directory, recurse into target contents.
 			if (Files.isDirectory(resolvedPath)) {
-			      // Excluded directories are skipped before their children are visited.
-				if (excludeFolders != null && !excludeFolders.isEmpty() && excludeFolders.contains(file.getName())) {
-					logger.info("{} is excluded for tar", file.getName());
-					return;
-				}
 
 				if (!Files.isReadable(resolvedPath)) {
 					throw new Exception("No Read permission to " + resolvedPath);
@@ -526,10 +522,9 @@ public class TarUtil {
 			@Override
 			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
 				
-				// Use source-relative paths so glob patterns work at any nesting depth.
-		        String relativePath = dir.relativize(file).toString();
-		        if (!Files.isDirectory(file) && matchesExcludedFile(relativePath, excludeFileMatchers)) {
-		          logger.info("{} is excluded by TAR file pattern for size calculation", relativePath);
+				// Exclude the files if they match the patterns.
+		        if (!Files.isDirectory(file) && matchesExcludedFile(file.toString(), excludeFileMatchers)) {
+		          logger.info("{} is excluded by TAR file pattern for size calculation", file.toString());
 		          return FileVisitResult.CONTINUE;
 		        }
 
@@ -600,21 +595,27 @@ public class TarUtil {
  	 *   provided excludeFolders (same semantics as tar creation).
  	 *
  	 * @param entries        List of files/folders
+ 	 * @param sourceDirPath of the folder to be tarred
  	 * @param excludeFolders List of folder names to exclude from counting
+ 	 * @param excludeFileMatchers List of filename patterns to be excluded from the archive
  	 * @return total files in that list of passed files/folders, honoring exclusions
  	 */
-	public static long countRegularFilesRecursively(List<File> entries, List<String> excludeFolders , List<String> excludeFileMatchers) throws Exception {
+	public static long countRegularFilesRecursively(List<File> entries,
+			 List<String> excludeFolders , List<String> excludeFileMatchers) throws Exception {
 		if (entries == null || entries.isEmpty()) {
 			return 0;
 		}
 
+		List<PathMatcher> matchers = getExcludeFileMatchers(excludeFileMatchers);
 		long count = 0;
 		for (File entry : entries) {
 			if (entry == null || !entry.exists()) {
 				continue;
 			}
 			if (entry.isFile()) {
-				count++;
+				if (!matchesExcludedFile(entry.getAbsolutePath(), matchers)) {
+				  count++;
+				}
 			} else if (entry.isDirectory()) {
 				// Skip entire directory if its name is in the exclude list.
 				if (excludeFolders != null && excludeFolders.contains(entry.getName())) {
@@ -638,7 +639,9 @@ public class TarUtil {
 					@Override
 					public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
 						if (attrs.isRegularFile()) {
-							dirCount[0]++;
+							if (!matchesExcludedFile(file.toString(), matchers)) {
+					              dirCount[0]++;
+					            }
 						}
 						return FileVisitResult.CONTINUE;
 					}
