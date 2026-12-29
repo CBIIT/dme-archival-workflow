@@ -145,7 +145,7 @@ public class DocConfig {
 		public final boolean extractMetadata;
 		public final String extractMetadataExt;
 		public final String tarExcludeFolder;
-		public final String tarExcludeFiles;
+		public final String tarExcludeFilesPattern;
 		public final boolean tarContentsFile;
 		public final boolean tarExcludedContentsFile;
 		public final String tarFileExist;
@@ -167,7 +167,7 @@ public class DocConfig {
 		public final String multipleTarsFileNameStrategy;
 		public final int version;
 
-		public PreprocessingRule(boolean extractMetadata, String extractMetadataExt, String tarExcludeFolder, String tarExcludeFiles,
+		public PreprocessingRule(boolean extractMetadata, String extractMetadataExt, String tarExcludeFolder, String tarExcludeFilesPattern,
 				boolean tarContentsFile, boolean tarExcludedContentsFile, String tarFileExist, String tarFileExistExt,
 				boolean tarFilenameExcelExist, boolean tarIgnoreBrokenLink, boolean tarIncludeEmptyDirectories, boolean tarSkipNonLeafFolder,
 				String tarIncludePattern, boolean processMultipleTars, Integer multipleTarsFilesCount,
@@ -178,7 +178,7 @@ public class DocConfig {
 			this.extractMetadata = extractMetadata;
 			this.extractMetadataExt = extractMetadataExt;
 			this.tarExcludeFolder = tarExcludeFolder;
-			this.tarExcludeFiles = tarExcludeFiles;
+			this.tarExcludeFilesPattern = tarExcludeFilesPattern;
 			this.tarContentsFile = tarContentsFile;
 			this.tarExcludedContentsFile = tarExcludedContentsFile;
 			this.tarFileExist = tarFileExist;

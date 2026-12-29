@@ -80,8 +80,8 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		List<String> excludeFolders = preRule.tarExcludeFolder == null || preRule.tarExcludeFolder.isEmpty() ? null
 				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFolder.split(",")));
 		// Excluded files patterns
-		List<String> excludeFilePatterns = preRule.tarExcludeFiles == null || preRule.tarExcludeFiles.isEmpty() ? null
-				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFiles.split(",")));
+		List<String> excludeFilePatterns = preRule.tarExcludeFilesPattern == null || preRule.tarExcludeFilesPattern.isEmpty() ? null
+				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFilesPattern.split(",")));
 		long maxAllowedFileSize = Long.parseLong(maxRecommendedFileSize);
 
 

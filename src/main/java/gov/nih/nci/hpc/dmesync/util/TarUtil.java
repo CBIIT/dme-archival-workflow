@@ -59,12 +59,19 @@ public class TarUtil {
   public static void tar(String name, Path sourceDirPath, List<String> excludeFolders, List<String> excludeFilePatterns,
 		  boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories ,
 		  File... files) throws Exception {
+	  
+	  // Maps real source folder path -> path used inside the archive; used to detect duplicates via symlinks.
 	  Map<Path, Path> archivedPathsIncludedInTar = new HashMap<>();
+	  
+	  // Tracking lists used for reporting through TarTaskContext.
 	  List<File> includedFiles = new ArrayList<>();
 	  List<File> excludedFiles = new ArrayList<>();
+	  
+	  // Pre-compile glob patterns once instead of per file.
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarArchiveOutputStream(name); ) {
+	  // Real files first so symlinks can be resolved against already-archived targets.
 	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out,sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles
@@ -96,12 +103,14 @@ public class TarUtil {
   public static void targz(String name, Path sourceDirPath, List<String> excludeFolders, List<String> excludeFilePatterns,
 		  boolean ignoreBrokenLinksInTar,boolean includeEmptyDirectories, File... files) throws Exception {
 	  
+	  // Same flow as tar(), but the output stream is gzip-compressed.
 	  Map<Path, Path> archivedPathsIncludedInTar = new HashMap<>();
 	  List<File> includedFiles = new ArrayList<>();
 	  List<File> excludedFiles = new ArrayList<>();
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarGzArchiveOutputStream(name); ) {
+	  // Real files first so symlinks can be resolved against already-archived targets.
 	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out, sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles

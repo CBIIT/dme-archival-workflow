@@ -95,7 +95,7 @@ CREATE TABLE DOC_PREPROCESSING_RULE (
     EXTRACT_METADATA                           CHAR(1) DEFAULT '0',
     EXTRACT_METADATA_EXT                       VARCHAR2(50),
     TAR_EXCLUDE_FOLDER                         VARCHAR2(512),
-    TAR_EXCLUDE_FILES                           VARCHAR2(2048),
+    TAR_EXCLUDE_FILES_PATTERN                           VARCHAR2(2048),
     TAR_CONTENTS_FILE                          CHAR(1) DEFAULT '0',
     TAR_EXCLUDED_CONTENTS_FILE                 CHAR(1) DEFAULT '0',
     TAR_FILE_EXIST                             VARCHAR2(50),
