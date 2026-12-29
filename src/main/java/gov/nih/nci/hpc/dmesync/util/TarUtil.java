@@ -70,12 +70,24 @@ public class TarUtil {
 	  // Pre-compile glob patterns once instead of per file.
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
+	  
+	  // List of deferred symlinks to be processed after all real files are archived.
+	  List<DeferredSymlink> deferredSymlinks = new ArrayList<>();
+
 	  try (TarArchiveOutputStream out = getTarArchiveOutputStream(name); ) {
 	  // Real files first so symlinks can be resolved against already-archived targets.
 	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out,sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles
-        		, excludedFiles , emptyDirectories );
+        		, excludedFiles , emptyDirectories , deferredSymlinks , true );
+      }
+      
+      // Retry links after normal traversal has populated the archived-target map.
+      for (DeferredSymlink deferred : deferredSymlinks) {
+        addToArchive(out, sourceDirPath, deferred.file, deferred.parentEntry,
+            excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar,
+            includeEmptyDirectories, archivedPathsIncludedInTar, includedFiles,
+            excludedFiles, emptyDirectories, deferredSymlinks, false);
       }
       // Populate TarTaskContext inside the try block so that on success the list is
       // available to DmeSyncTarContentsFileTaskImpl. On exception it is not set
@@ -109,12 +121,24 @@ public class TarUtil {
 	  List<File> excludedFiles = new ArrayList<>();
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
+	  
+	  // List of deferred symlinks to be processed after all real files are archived.
+	  List<DeferredSymlink> deferredSymlinks = new ArrayList<>();
+	  
 	  try (TarArchiveOutputStream out = getTarGzArchiveOutputStream(name); ) {
 	  // Real files first so symlinks can be resolved against already-archived targets.
 	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out, sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles
-        		, excludedFiles , emptyDirectories);
+        		, excludedFiles , emptyDirectories , deferredSymlinks , true);
+      }
+      
+   // Retry links after normal traversal has populated the archived-target map.
+      for (DeferredSymlink deferred : deferredSymlinks) {
+        addToArchive(out, sourceDirPath, deferred.file, deferred.parentEntry,
+            excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar,
+            includeEmptyDirectories, archivedPathsIncludedInTar, includedFiles,
+            excludedFiles, emptyDirectories, deferredSymlinks, false);
       }
       // Populate TarTaskContext inside the try block so that on success the list is
       // available to DmeSyncTarContentsFileTaskImpl. On exception it is not set
@@ -351,13 +375,15 @@ public class TarUtil {
    * @param realPathsIncludedInTar set of canonical/real paths already added, used to prevent duplicates
    * @param includedFiles accumulator for files successfully included in TAR
    * @param excludedFiles accumulator for files skipped (for example broken symlinks when ignored)
-   * @param emptyDirectories 
+   * @param emptyDirectories accumulator for empty directories encountered (whether or not they are added to TAR)
+   * @param deferredSymlinks accumulator for symlinks whose targets are not yet archived, to be processed after all real files
+   * @param deferUnresolvedSymlinks whether to defer unresolved symlinks for later processing
    * @throws Exception when a required file cannot be read, a symlink is broken and not ignored,
    *                   or TAR stream operations fail
    */
   private static void addToArchive(TarArchiveOutputStream out, Path sourceDirPath, File file, String dir, List<String> excludeFolders, List<PathMatcher> excludeFileMatchers,
 		  
-				boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories, Map<Path, Path> archivedPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles, List<File> emptyDirectories ) throws Exception {
+				boolean ignoreBrokenLinksInTar, boolean includeEmptyDirectories, Map<Path, Path> archivedPathsIncludedInTar , List<File> includedFiles , List<File> excludedFiles, List<File> emptyDirectories, List<DeferredSymlink> deferredSymlinks, boolean deferUnresolvedSymlinks ) throws Exception {
 
 	  // Build the relative TAR entry name for this node.
 		String entry = dir + File.separator + file.getName();
@@ -432,7 +458,13 @@ public class TarUtil {
 		      return;
 		    }
 		    
-			
+		    if (deferUnresolvedSymlinks) {
+		        // The target may be encountered later in the normal traversal.
+		        deferredSymlinks.add(new DeferredSymlink(file, dir));
+		        return;
+		      }
+
+		    // On the retry, the target was not archived; follow the link as before.
 			// If symlink points to a directory, recurse into target contents.
 			if (Files.isDirectory(resolvedPath)) {
 
@@ -460,7 +492,7 @@ public class TarUtil {
 				// Recurse into the directory contents.
 					for (File child : children) {
 						addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
-								archivedPathsIncludedInTar, includedFiles, excludedFiles, emptyDirectories);
+								archivedPathsIncludedInTar, includedFiles, excludedFiles, emptyDirectories , deferredSymlinks , deferUnresolvedSymlinks);
 					}
 			 }
 				// uses the existing includedFiles list to tell whether directory traversal added anything in the above loop.
@@ -527,7 +559,7 @@ public class TarUtil {
 				// Recurse into the directory contents.
 				for (File child : children) {
 					addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
-							archivedPathsIncludedInTar , includedFiles , excludedFiles , emptyDirectories);
+							archivedPathsIncludedInTar , includedFiles , excludedFiles , emptyDirectories , deferredSymlinks , deferUnresolvedSymlinks  );
 				}
 				//uses the existing includedFiles list to tell whether directory traversal added anything in the above loop.
 				if (includedFiles.size() > includedBefore) {
@@ -809,6 +841,20 @@ public class TarUtil {
 		  Arrays.sort(files, Comparator.comparing(file ->
 		      Files.isSymbolicLink(file.toPath())));
 		}
+	
+	/**
+	 * Stores a symlink's source file and TAR parent path so the link can be
+	 * processed after normal files and directories have been added.
+	 */
+	private static final class DeferredSymlink {
+	  private final File file;
+	  private final String parentEntry;
+
+	  private DeferredSymlink(File file, String parentEntry) {
+	    this.file = file;
+	    this.parentEntry = parentEntry;
+	  }
+	}
 
   
 }
