@@ -161,7 +161,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 					}
 				}
 
-				setEmptyDirectoryComments(object, sourceDirPath);
+				setEmptyDirectoryComments(object, preRule.tarIncludeEmptyDirectories);
 				
 				// Update the record for upload
 				File createdTarFile = new File(tarFile);
@@ -309,7 +309,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			}
 		}
 		
-		setEmptyDirectoryComments(object, sourceDirPath);
+		setEmptyDirectoryComments(object , preRule.tarIncludeEmptyDirectories);
 		
 		File createdTarFile = new File(tarFile);
 		int tarContentsCount=TarUtil.countFilesinTar(createdTarFile.getAbsolutePath());
@@ -401,32 +401,27 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		throw new DmeSyncStorageException(msg);
 	}
 	
-	private void setEmptyDirectoryComments(StatusInfo object, Path sourceDirPath) {
-		
-		List<File> emptyDirectories = TarTaskContext.getEmptyDirectories();
-	    if (emptyDirectories == null || emptyDirectories.isEmpty()) {
-	        object.setComments(null);
-	        return;
-	    }
+	/**
+	 * Sets a comment indicating whether discovered empty folders are included in the TAR.
+	 *
+	 * @param object the status record to update
+	 * @param tarIncludeEmptyDirectories whether empty folders are included in the TAR
+	 */
+	private void setEmptyDirectoryComments(
+	    StatusInfo object, boolean tarIncludeEmptyDirectories) {
 
-	    Path sourceRoot = sourceDirPath.toAbsolutePath().normalize();
-	    String folderList = emptyDirectories.stream()
-	        .map(directory -> {
-	            Path folderPath = directory.toPath().toAbsolutePath().normalize();
-	            try {
-	                // Use source-relative paths so the report is concise and portable.
-	                return sourceRoot.relativize(folderPath).toString();
-	            } catch (IllegalArgumentException e) {
-	                // Fall back to an absolute path if the folder is outside the source root.
-	                return folderPath.toString();
-	            }
-	        })
-	        .map(path -> path.replace(File.separatorChar, '/'))
-	        .sorted()
-	        .collect(Collectors.joining(System.lineSeparator() + "- ", "- ", ""));
+	  List<File> emptyDirectories = TarTaskContext.getEmptyDirectories();
 
-	    object.setComments("Empty folders found in source:"
-	        + System.lineSeparator() + folderList);
+	  // Clear the comment when no empty folders were found.
+	  if (emptyDirectories == null || emptyDirectories.isEmpty()) {
+	    object.setComments(null);
+	    return;
+	  }
+
+	  // Report whether the discovered empty folders are present in or excluded from the TAR.
+	  object.setComments(tarIncludeEmptyDirectories
+	      ? "Empty folders present"
+	      : "Empty folders excluded");
 	}
 
 

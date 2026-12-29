@@ -29,6 +29,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +65,7 @@ public class TarUtil {
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarArchiveOutputStream(name); ) {
+	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out,sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories );
@@ -100,6 +102,7 @@ public class TarUtil {
 	  List<File> emptyDirectories = new ArrayList<>();
 	  List<PathMatcher> excludeFileMatchers = getExcludeFileMatchers(excludeFilePatterns);
 	  try (TarArchiveOutputStream out = getTarGzArchiveOutputStream(name); ) {
+	  sortNonSymlinksFirst(files);
       for (File file : files) {
         addToArchive(out, sourceDirPath, file, ".", excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar , includeEmptyDirectories, archivedPathsIncludedInTar , includedFiles
         		, excludedFiles , emptyDirectories);
@@ -407,22 +410,12 @@ public class TarUtil {
 						emptyDirectories.add(file);
 					}
 				}
-		      Path linkArchivePath = Paths.get(entry).normalize();
-		      Path linkParent = linkArchivePath.getParent();
-		      if (linkParent == null) {
-		        linkParent = Paths.get(".");
-		      }
-
-		      String linkName = linkParent.relativize(targetArchivePath)
-		          .toString()
-		          .replace(File.separatorChar, '/');
-
-		      // Preserve links that point inside the archived source tree.
+		      // Preserve the symbolic links exactly like in the source folder.
 			logger.info(
 						"Preserving the symbolic link {} because target is already included in normal traversal execution: {}",
 						path, resolvedPath);
 		      TarArchiveEntry linkEntry = new TarArchiveEntry(entry, TarConstants.LF_SYMLINK);
-		      linkEntry.setLinkName(linkName);
+		      linkEntry.setLinkName(Files.readSymbolicLink(path).toString());
 		      linkEntry.setModTime(file.lastModified());
 		      out.putArchiveEntry(linkEntry);
 		      out.closeArchiveEntry();
@@ -451,6 +444,7 @@ public class TarUtil {
 						directoryEntry.setModTime(file.lastModified());
 						out.putArchiveEntry(directoryEntry);
 						out.closeArchiveEntry();
+						archivedPathsIncludedInTar.putIfAbsent(resolvedPath, Paths.get(entry).normalize());
 						includedFiles.add(file);
 					}
 				} 
@@ -516,9 +510,11 @@ public class TarUtil {
 						directoryEntry.setModTime(file.lastModified());
 						out.putArchiveEntry(directoryEntry);
 						out.closeArchiveEntry();
+						archivedPathsIncludedInTar.putIfAbsent(path.toRealPath(), Paths.get(entry).normalize());
 						includedFiles.add(file);
 					}
 				}
+				sortNonSymlinksFirst(children);
 				// Recurse into the directory contents.
 				for (File child : children) {
 					addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
@@ -795,6 +791,15 @@ public class TarUtil {
 		return excludeFileMatchers.stream()
 				.anyMatch(matcher -> matcher.matches(relativeEntry) || matcher.matches(nestedEntry));
 	}
+	
+	/**
+	 * sortNonSymlinksFirst : This method used to add the non symlinks first to the tar
+	 * @param files
+	 */
+	private static void sortNonSymlinksFirst(File[] files) {
+		  Arrays.sort(files, Comparator.comparing(file ->
+		      Files.isSymbolicLink(file.toPath())));
+		}
 
   
 }
