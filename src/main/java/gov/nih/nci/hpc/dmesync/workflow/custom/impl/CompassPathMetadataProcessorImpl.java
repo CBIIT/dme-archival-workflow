@@ -232,7 +232,11 @@ public class CompassPathMetadataProcessorImpl extends AbstractPathMetadataProces
         if(StringUtils.isNotBlank(sourceRule.metadataFile)){
           String sentrixId = getMethylationSentrixId(object);
           String key = sentrixId + "_" + sampleId;
-          threadLocalMap.set(loadMetadataFile(sourceRule.metadataFile, "Sentrix_ID", "Sample_Name"));
+          try {
+              threadLocalMap.set(loadCsvMetadataFile(sourceRule.metadataFile, "Sentrix_ID", "Sample_Name"));
+            } catch (IOException e) {
+              throw new DmeSyncMappingException("Error reading methylation metadata from csv file", e);
+           }
           String materialType = getAttrValueWithExactKey(key, "Material_Type") == null ? "Unspecified": getAttrValueWithExactKey(key, "Material_Type");
           pathEntriesMethylationSample.getPathMetadataEntries().add(createPathEntry("material_type", materialType));
           String sex = getAttrValueWithExactKey(key, "Sex") == null ? "Unspecified": getAttrValueWithExactKey(key, "Sex");
