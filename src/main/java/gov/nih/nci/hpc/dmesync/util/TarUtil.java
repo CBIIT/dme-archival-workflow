@@ -464,7 +464,7 @@ public class TarUtil {
 		        return;
 		      }
 
-		    // On the retry, the target was not archived; follow the link as before.
+		    // On the retry, the target was not archived .
 			// If symlink points to a directory, recurse into target contents.
 			if (Files.isDirectory(resolvedPath)) {
 
@@ -476,6 +476,7 @@ public class TarUtil {
 				// Check
 				int includedBefore = includedFiles.size();
 				if (children != null) {
+				
 				if (children.length == 0) {
 			       // Record empty folders for reporting whether or not they are added to the TAR.
 					emptyDirectories.add(file);
@@ -540,8 +541,13 @@ public class TarUtil {
 			}
 			
 			File[] children = file.listFiles();
-			int includedBefore = includedFiles.size();
 			if (children != null) {
+				if (children.length > 0) {
+				      // Register before visiting children so symlinks can find this directory.
+				      archivedPathsIncludedInTar.putIfAbsent(
+				          path.toRealPath(), Paths.get(entry).normalize());
+				}
+				
 				if (children.length == 0) {
 					// Record empty folders for reporting whether or not they are added to the TAR.
 					emptyDirectories.add(file);
@@ -561,10 +567,7 @@ public class TarUtil {
 					addToArchive(out, sourceDirPath, child, entry, excludeFolders, excludeFileMatchers, ignoreBrokenLinksInTar, includeEmptyDirectories,
 							archivedPathsIncludedInTar , includedFiles , excludedFiles , emptyDirectories , deferredSymlinks , deferUnresolvedSymlinks  );
 				}
-				//uses the existing includedFiles list to tell whether directory traversal added anything in the above loop.
-				if (includedFiles.size() > includedBefore) {
-					archivedPathsIncludedInTar.putIfAbsent(path.toRealPath(), Paths.get(entry).normalize());
-				 }
+				
 			}
 		// Unsupported node type.
 		} else {
