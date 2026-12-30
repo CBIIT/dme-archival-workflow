@@ -55,7 +55,17 @@ public class DmeMetadataBuilder {
 	@Autowired
 	private ObjectMapper objectMapper;
 
-	@Cacheable(value = "metadata", key = "'dmeMetadata'", sync = true)
+	/**
+	 * Loads the spreadsheet metadata map, reusing a cached map for the same
+	 * spreadsheet path and key-column name.
+	 *
+	 * @param metadataFile path to the metadata spreadsheet
+	 * @param key the column name used as the metadata map key
+	 * @return metadata indexed by the values in the lookup column
+	 * @throws DmeSyncMappingException if the spreadsheet cannot be mapped
+	 * @throws DmeSyncWorkflowException if the spreadsheet cannot be processed
+	 */
+	@Cacheable(value = "metadata", sync = true)
 	public Map<String, Map<String, String>> getMetadataMap(String metadataFile, String key)
 			throws DmeSyncMappingException, DmeSyncWorkflowException {
 
@@ -63,7 +73,17 @@ public class DmeMetadataBuilder {
 		return ExcelUtil.parseBulkMetadataEntries(metadataFile, key);
 	}
 
-	@CachePut(value = "metadata", key = "'dmeMetadata'")
+	/**
+	 * Reloads the spreadsheet metadata map and updates the cache entry identified
+	 * This method is used to refresh the metadata map every time the workflow runs.
+	 *
+	 * @param metadataFile path to the metadata spreadsheet
+	 * @param key the column name used as the metadata map key
+	 * @return refreshed metadata indexed by the values in the lookup column
+	 * @throws DmeSyncMappingException if the spreadsheet cannot be mapped
+	 * @throws DmeSyncWorkflowException if the spreadsheet cannot be processed
+	 */
+	@CachePut(value = "metadata")
 	public Map<String, Map<String, String>> updateMetadataMap(String metadataFile, String key)
 			throws DmeSyncMappingException, DmeSyncWorkflowException {
 

@@ -6,7 +6,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -33,6 +36,7 @@ import gov.nih.nci.hpc.dmesync.dto.DmeCSBMailBodyDto;
 import gov.nih.nci.hpc.dmesync.service.DmeSyncMailService;
 import gov.nih.nci.hpc.dmesync.service.DmeSyncWorkflowRunLogService;
 import gov.nih.nci.hpc.dmesync.util.ExcelUtil;
+import gov.nih.nci.hpc.dmesync.util.TarUtil;
 import gov.nih.nci.hpc.dmesync.util.WorkflowConstants;
 
 @Service("defaultMailService")
@@ -281,12 +285,33 @@ public class DmeSyncMailServiceImpl implements DmeSyncMailService {
   private List<StatusInfo> generateAggregrateRecords(List<StatusInfo> runIdRecords, DocConfig config) {
 	  
 	  	DocConfig.PreprocessingRule preRule = config.getPreprocessingRule();
+		List<StatusInfo> result = new ArrayList<>();
 		List<StatusInfo> aggregateFolderRecords = new ArrayList<>();
 
 		Set<String> folderPaths = runIdRecords.stream().map(StatusInfo::getOriginalFilePath)
 				.collect(Collectors.toSet());
-
+		
+		Map<String, List<StatusInfo>> rowsByFolder = new HashMap<>();
+		Set<String> tarFolders = new HashSet<>();
 		for (String folder : folderPaths) {
+			List<StatusInfo> rows = dmeSyncWorkflowService.getService(access)
+					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), folder);
+			rowsByFolder.put(folder, rows);
+			// Only folders where workflow is TAR'd are aggregated; file uploads are not aggregated
+			if (rows.stream().anyMatch(p -> !TarUtil.isSelectiveScanFileUpload(Paths.get(p.getOriginalFilePath())))) {
+				tarFolders.add(folder);
+			}
+		}
+
+		// Keep file-upload records untouched
+		for (StatusInfo record : runIdRecords) {
+			if (!tarFolders.contains(record.getOriginalFilePath())) {
+				aggregateFolderRecords.add(record);
+			}
+		}
+
+
+		for (String folder : tarFolders) {
 
 			List<StatusInfo> folderRows = dmeSyncWorkflowService.getService(access)
 					.findAllByDocAndLikeOriginalFilePath(config.getDocName(), folder);

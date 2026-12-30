@@ -58,14 +58,14 @@ class DmeSyncListenerContainerManagerTest {
   private static DocConfig docConfig(Long id, String docName, Integer threads) {
     DocConfig.SourceConfig src = new DocConfig.SourceConfig("/src", "/work", "/dst", 1);
     DocConfig.SourceRule rule = new DocConfig.SourceRule(
-        null, null, null, null, null,
+        null, null,false, null, null, null, null,
         false, false, null, null, false, null,
         false, false, false, 1);
     DocConfig.PreprocessingConfig pre = new DocConfig.PreprocessingConfig(false, null, false, false, false, 1);
     DocConfig.PreprocessingRule preRule = new DocConfig.PreprocessingRule(
         false, null, null, false, false, null, null,
         false, false, false, null, false, null,
-        null, null, null, false, false, null, null, 1);
+        null, null, null, false, false, null, null, null, 1);
     DocConfig.UploadConfig upload = new DocConfig.UploadConfig(
         false, false, false, false, false,
         false, false, false, false, false, false, false, null, 1);

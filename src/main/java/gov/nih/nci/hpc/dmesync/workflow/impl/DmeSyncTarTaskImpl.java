@@ -30,6 +30,7 @@ import gov.nih.nci.hpc.dmesync.exception.DmeSyncStorageException;
 import gov.nih.nci.hpc.dmesync.exception.DmeSyncVerificationException;
 import gov.nih.nci.hpc.dmesync.exception.DmeSyncWorkflowException;
 import gov.nih.nci.hpc.dmesync.jms.DmeSyncProducer;
+import gov.nih.nci.hpc.dmesync.service.MultipleTarsFileNameStrategy;
 import gov.nih.nci.hpc.dmesync.util.TarUtil;
 import gov.nih.nci.hpc.dmesync.util.WorkflowConstants;
 import gov.nih.nci.hpc.dmesync.workflow.DmeSyncPathMetadataProcessor;
@@ -214,9 +215,15 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		long maxFileSize = Long.parseLong(maxRecommendedFileSize);
 		long totalFiles=0;
 
-		// sorting the files based on the lastModified in asc, so every rerun we get
+		// sorting the files based same way batch tars requests are created, so every rerun we get
 		// them in same order.  
-		Arrays.sort(files, Comparator.comparing(File::lastModified));
+		if (preRule.processMultipleTars && !preRule.multipleTarsBatchFolders) {
+			files = MultipleTarsFileNameStrategy.fromConfig(preRule.multipleTarsFileNameStrategy)
+					.selectAndSortFiles(files);
+		} else if (files != null) {
+			// Keep the index ordering consistent with legacy multiple-tar and regular tar requests.
+			Arrays.sort(files, Comparator.comparing(File::lastModified));
+		}
 		
 		if (files != null && files.length > 0) {
 			// Exclude folders listed in multiple tars excludeFolder property from files array

@@ -30,6 +30,7 @@ public class StatusInfo {
   private Long retryCount = 0L;
   private Long reattempts = 0L;
   private String error;
+  private String comments;
   private String moveDataObjectOrignalPath;
   private Integer tarContentsCount;
   private Boolean endWorkflow;
@@ -188,6 +189,14 @@ public class StatusInfo {
     this.error = error;
   }
   
+  @Lob
+  @Column(name = "COMMENTS")
+  public String getComments() {
+    return comments;
+  }
+  public void setComments(String comments) {
+    this.comments = comments;
+  }
 
   public Integer getTarContentsCount() {
 	 return tarContentsCount;

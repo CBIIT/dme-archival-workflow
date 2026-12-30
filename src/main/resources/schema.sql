@@ -40,8 +40,11 @@ CREATE TABLE DME_WFLOW_DB.STATUS_INFO
     TAR_INDEX_END          TIMESTAMP,
     RETRY_COUNT            NUMBER(10),
     DOC                    VARCHAR(255),
-    TAR_CONTENTS_COUNT     NUMBER(10)
+    TAR_CONTENTS_COUNT     NUMBER(10),
+    COMMENTS               CLOB
 );
+
+COMMENT ON COLUMN DME_WFLOW_DB.STATUS_INFO.COMMENTS IS 'Use the Comments column to provide helpful details about folder, such as listing empty folders or files that were not archived in folder if any.';
 --) TABLESPACE dmewflowdev;
 
 CREATE TABLE DME_WFLOW_DB.TASK_INFO

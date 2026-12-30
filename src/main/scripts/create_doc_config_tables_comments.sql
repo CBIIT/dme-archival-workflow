@@ -44,6 +44,8 @@ COMMENT ON COLUMN DOC_SOURCE_RULE.ID IS 'Primary key for DOC_SOURCE_RULE.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.DOC_ID IS 'Foreign key reference to DOC_CONFIG.ID.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.SOURCE_BASE_DIR_FOLDERS IS 'Source base directory folders to include or process.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.INCLUDE_PATTERN IS 'File or folder include pattern. Comma-separated multiple patterns can be specified.';
+COMMENT ON COLUMN DOC_SOURCE_RULE.INCLUDE_PATTERN_AUTO_UPDATE IS 'Indicates whether the framework should refresh INCLUDE_PATTERN automatically during doc execution. 1 = yes, 0 = no.';
+COMMENT ON COLUMN DOC_SOURCE_RULE.INCLUDE_PATTERN_AUTO_UPDATE_STRATEGY IS 'Named strategy used by the framework to build the INCLUDE_PATTERN value during auto-refresh.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.EXCLUDE_PATTERN IS 'File or folder exclude pattern. If both include and exclude pattern is applicable for a file/folder, the file/folder will be excluded as the exclusion takes precedence.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.METADATA_FILE IS 'Metadata file name or path. If specified, application will load the custom metadata excel file supplied by the user.';
 COMMENT ON COLUMN DOC_SOURCE_RULE.PI_METADATA_FILE IS 'PI metadata file name or path. If specified, application will load the custom data owner PI metadata excel file supplied by the user.';
@@ -103,6 +105,7 @@ COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_FILES_VALIDATION IS 'Indi
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDERS IS 'Indicates whether grouped/batched folder mode for multiple tar processing is enabled. 1 = yes, 0 = no. If true, the workflow will create one tar per folder-group derived from the folder naming convention, instead of creating tars based on count';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDER_DELIMITER IS 'Delimiter used for multiple tar batch folder parsing. Delimiter used to split each immediate child folder name (under the dataset directory) into segments to derive the group key.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_BATCH_FOLDER_DELIMITER_LEVEL IS 'Delimiter level used for multiple tar batch folder parsing. Number of leading segments (after splitting by dmesync.multiple.tars.batch.folder.delimiter) to join back together to form the group key.';
+COMMENT ON COLUMN DOC_PREPROCESSING_RULE.MULTIPLE_TARS_FILE_NAME_STRATEGY IS 'Naming strategy for count-based multiple TAR batches. NULL or legacy preserves existing part-based names; folder-range uses <shared-prefix>-<first-label>-<last-label>.tar.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.VERSION IS 'Configuration version number.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.CREATED_AT IS 'Timestamp when the record was created.';
 COMMENT ON COLUMN DOC_PREPROCESSING_RULE.UPDATED_AT IS 'Timestamp when the record was last updated.';

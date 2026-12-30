@@ -139,6 +139,8 @@ The following properties can be configured in the tables:
 #### Table: DOC_SOURCE_RULE (Stores source selection and scanning rules for a DOC workflow)
 * `SOURCE_BASE_DIR_FOLDERS` - Source base directory folders to include or process.
 * `INCLUDE_PATTERN` - File or folder include pattern. Comma-separated multiple patterns can be specified.
+* `INCLUDE_PATTERN_AUTO_UPDATE` - Set to 1 to have the framework recompute INCLUDE_PATTERN during DOC execution; 0 (default) disables it.
+* `INCLUDE_PATTERN_AUTO_UPDATE_STRATEGY` - Named strategy used to build the pattern, such as rolling-3-short-months-lowercase or previous-month-yymm-dual-prefix; NULL when auto-update is off.
 * `EXCLUDE_PATTERN` - File or folder exclude pattern. If both include and exclude pattern is applicable for a file/folder, the file/folder will be excluded as the exclusion takes precedence.
 * `METADATA_FILE` - Metadata file name or path. If specified, application will load the custom metadata excel file supplied by the user.
 * `PI_METADATA_FILE` - PI metadata file name or path. If specified, application will load the custom data owner PI metadata excel file supplied by the user.
@@ -195,6 +197,7 @@ The following properties can be configured in the tables:
 * `MULTIPLE_TARS_FILES_VALIDATION` - Indicates whether multiple tar file validation is enabled. 1 = yes, 0 = no.
 * `MULTIPLE_TARS_BATCH_FOLDERS` - Indicates whether grouped/batched folder mode for multiple tar processing is enabled. 1 = yes, 0 = no. If true, the workflow will create one tar per folder-group derived from the folder naming convention, instead of creating tars based on count.
 * `MULTIPLE_TARS_BATCH_FOLDER_DELIMITER` - Delimiter used for multiple tar batch folder parsing. Delimiter used to split each immediate child folder name (under the dataset directory) into segments to derive the group key.
+* `MULTIPLE_TARS_FILE_NAME_STRATEGY` - Naming strategy for count-based multiple TAR batches. `NULL` or `legacy` keeps the part-based names. `folder-range` skips files directly under the source folder, sorts the selected subdirectories by name, and names each TAR `<shared-prefix>-<first-label>-<last-label>.tar`. Selected subdirectories must follow `<shared-prefix>_and_<label>_<accession>` and share the same prefix.
 * `MULTIPLE_TARS_BATCH_FOLDER_DELIMITER_LEVEL` - Delimiter level used for multiple tar batch folder parsing. Number of leading segments (after splitting by dmesync.multiple.tars.batch.folder.delimiter) to join back together to form the group key.
     * Example:
       * folder `1_11_3`, delimiter `_`, level `2` → group key `1_11` → tar name `1_11.tar`
