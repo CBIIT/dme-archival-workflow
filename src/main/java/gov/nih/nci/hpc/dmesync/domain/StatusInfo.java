@@ -279,7 +279,7 @@ public String toString() {
 			+ ", uploadStartTimestamp=" + uploadStartTimestamp + ", uploadEndTimestamp=" + uploadEndTimestamp
 			+ ", tarStartTimestamp=" + tarStartTimestamp + ", tarEndTimestamp=" + tarEndTimestamp + ", tarIndexStart="
 			+ tarIndexStart + ", tarIndexEnd=" + tarIndexEnd + ", retryCount=" + retryCount + ", error=" + error
-			+ ", moveDataObjectOrignalPath=" + moveDataObjectOrignalPath + ", tarContentsCount=" + tarContentsCount
+			+ ", comments=" + comments+", moveDataObjectOrignalPath=" + moveDataObjectOrignalPath + ", tarContentsCount=" + tarContentsCount
 			+ "]";
 }
 }

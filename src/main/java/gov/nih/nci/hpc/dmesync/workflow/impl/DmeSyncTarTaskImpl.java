@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import gov.nih.nci.hpc.dmesync.util.ExcelUtil;
+import gov.nih.nci.hpc.dmesync.util.TarTaskContext;
 import gov.nih.nci.hpc.dmesync.DmeSyncPathMetadataProcessorFactory;
 import gov.nih.nci.hpc.dmesync.domain.DocConfig;
 import gov.nih.nci.hpc.dmesync.domain.StatusInfo;
@@ -78,7 +79,9 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		final HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails = object.getDataObjectRegistrationRequestDTO();
 		List<String> excludeFolders = preRule.tarExcludeFolder == null || preRule.tarExcludeFolder.isEmpty() ? null
 				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFolder.split(",")));
-		
+		// Excluded files patterns
+		List<String> excludeFilePatterns = preRule.tarExcludeFilesPattern == null || preRule.tarExcludeFilesPattern.isEmpty() ? null
+				: new ArrayList<>(Arrays.asList(preRule.tarExcludeFilesPattern.split(",")));
 		long maxAllowedFileSize = Long.parseLong(maxRecommendedFileSize);
 
 
@@ -120,10 +123,11 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			// should be done for files in folders
 			if (preRule.processMultipleTars && object.getTarIndexStart() != null && object.getTarIndexEnd() != null) {
 
-				object=createTarForFiles(object, sourceDirPath, tarWorkDirPath.toString(), excludeFolders , hpcDataObjectRegistrationRequestDetails, config);
+				object=createTarForFiles(object, sourceDirPath, tarWorkDirPath.toString(), excludeFolders , excludeFilePatterns,
+						hpcDataObjectRegistrationRequestDetails, config);
 				
 			} else {
-				long folderSize=TarUtil.getDirectorySize(originalFilePath,excludeFolders);
+				long folderSize=TarUtil.getDirectorySize(originalFilePath,excludeFolders , excludeFilePatterns);
 			    // check to validate is the folder to tar is less than maxFilesize
 				if (folderSize > maxAllowedFileSize) {
 					logger.error("[{}] error :Source folder with size {}  that exceeds the recommended file size of  {}",
@@ -147,14 +151,18 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 				}
 				if (pre.compressTar) {
 					if (!upload.dryRun) {
-						TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, directory);
+						TarUtil.targz(tarFile, sourceDirPath , excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+								preRule.tarIncludeEmptyDirectories, directory );
 					}
 				} else {
 					if (!upload.dryRun) {
-						TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, directory);
+						TarUtil.tar(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns , preRule.tarIgnoreBrokenLink,
+								preRule.tarIncludeEmptyDirectories, directory);
 					}
 				}
 
+				setEmptyDirectoryComments(object, preRule.tarIncludeEmptyDirectories);
+				
 				// Update the record for upload
 				File createdTarFile = new File(tarFile);
 				long createdTarFileSize = createdTarFile.length();
@@ -197,7 +205,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 	}
 
 	private StatusInfo createTarForFiles(StatusInfo object, Path sourceDirPath, String tarWorkDir,
-			List<String> excludeFolders, HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails,
+			List<String> excludeFolders, List<String> excludeFilePatterns, HpcDataObjectRegistrationRequestDTO hpcDataObjectRegistrationRequestDetails,
 			DocConfig config) throws Exception {
 		
 		DocConfig.SourceConfig sourceConfig = config.getSourceConfig();
@@ -281,7 +289,7 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			int start = object.getTarIndexStart().intValue();
 			int end = object.getTarIndexEnd().intValue();
 			List<File> subList = fileList.subList(start, end+1);
-			totalFiles = TarUtil.countRegularFilesRecursively(subList,excludeFolders);
+			totalFiles = TarUtil.countRegularFilesRecursively(subList, excludeFolders , excludeFilePatterns);
 	        filesArray = new File[subList.size()];
 	        subList.toArray(filesArray);
 		}
@@ -291,13 +299,17 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 			tarFile = tarFile + ".gz";
 			tarFileName = tarFileName + ".gz";
 			if (!upload.dryRun) {
-				TarUtil.targz(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, filesArray);
+				TarUtil.targz(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		} else {
 			if (!upload.dryRun) {
-				TarUtil.tar(tarFile, excludeFolders, preRule.tarIgnoreBrokenLink, filesArray);
+				TarUtil.tar(tarFile, sourceDirPath, excludeFolders, excludeFilePatterns, preRule.tarIgnoreBrokenLink,
+						preRule.tarIncludeEmptyDirectories, filesArray);
 			}
 		}
+		
+		setEmptyDirectoryComments(object , preRule.tarIncludeEmptyDirectories);
 		
 		File createdTarFile = new File(tarFile);
 		int tarContentsCount=TarUtil.countFilesinTar(createdTarFile.getAbsolutePath());
@@ -388,6 +400,30 @@ public class DmeSyncTarTaskImpl extends AbstractDmeSyncTask implements DmeSyncTa
 		// success
 		throw new DmeSyncStorageException(msg);
 	}
+	
+	/**
+	 * Sets a comment indicating whether discovered empty folders are included in the TAR.
+	 *
+	 * @param object the status record to update
+	 * @param tarIncludeEmptyDirectories whether empty folders are included in the TAR
+	 */
+	private void setEmptyDirectoryComments(
+	    StatusInfo object, boolean tarIncludeEmptyDirectories) {
+
+	  List<File> emptyDirectories = TarTaskContext.getEmptyDirectories();
+
+	  // Clear the comment when no empty folders were found.
+	  if (emptyDirectories == null || emptyDirectories.isEmpty()) {
+	    object.setComments(null);
+	    return;
+	  }
+
+	  // Report whether the discovered empty folders are present in or excluded from the TAR.
+	  object.setComments(tarIncludeEmptyDirectories
+	      ? "Empty folders present"
+	      : "Empty folders excluded");
+	}
+
 
 
 }
